@@ -8,4 +8,6 @@ GitHubのリポジトリ名を `robot-action-platform` に変えたかった。C
 
 PRに使える英語の例
 
-> Update the GitHub OIDC repository default and documentation links. All checks passed.
+```text
+Update the GitHub OIDC repository default and documentation links. All checks passed.
+```

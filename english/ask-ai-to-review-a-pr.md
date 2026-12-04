@@ -23,10 +23,22 @@ and mention anything you couldn't verify. Review only; don't edit files.
 
 ## 見てほしいことに合わせて一文を差し替える
 
-| やりたいこと | 使える一文 |
-| --- | --- |
-| 変更された箇所に絞る | Focus on the changes in this PR. |
-| 修正すべき指摘を見分ける | Separate blocking issues from optional suggestions. |
-| 更新後に再レビューを頼む | Could you re-review the latest changes and check whether the previous findings have been addressed? |
+### 変更された箇所に絞る
+
+```text
+Focus on the changes in this PR.
+```
+
+### マージ前に直すべき指摘を分ける
+
+```text
+Separate blocking issues from optional suggestions.
+```
+
+### 更新後に再レビューを頼む
+
+```text
+Could you re-review the latest changes and check whether the previous findings have been addressed?
+```
 
 `flag` は「注意が必要な点を指摘する」、`regression` は「以前は動いていたものが変更後に壊れること」。次に使ったら、どの一文で期待した指摘が返ったかをここに残す。
