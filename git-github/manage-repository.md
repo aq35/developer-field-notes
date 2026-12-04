@@ -3,7 +3,8 @@
 自分の公開リポジトリを一覧にし、作業中のリポジトリの公開範囲とURLを確認する。
 
 ```sh
-gh repo list aq35 --visibility public --limit 1000
+owner=$(gh api user --jq .login) &&
+  gh repo list "$owner" --visibility public --limit 1000
 gh repo view --json nameWithOwner,visibility,url
 ```
 
