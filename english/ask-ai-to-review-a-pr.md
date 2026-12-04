@@ -1,12 +1,10 @@
 # AIにPRレビューを頼みたい
 
-## まず一文で頼む
+**まず一文で頼む** — このPRをレビューして、既存の動作が壊れそうな箇所があれば指摘してもらえますか？
 
 ```text
 Could you review this PR and flag anything that might break existing behavior?
 ```
-
-「このPRをレビューして、既存の動作が壊れそうな箇所があれば指摘してもらえますか？」
 
 ## PRのURLを添えて、観点まで指定する
 
@@ -23,19 +21,19 @@ and mention anything you couldn't verify. Review only; don't edit files.
 
 ## 見てほしいことに合わせて一文を差し替える
 
-### 変更された箇所に絞る
+**変更された箇所に絞る**
 
 ```text
 Focus on the changes in this PR.
 ```
 
-### マージ前に直すべき指摘を分ける
+**マージ前に直すべき指摘を分ける**
 
 ```text
 Separate blocking issues from optional suggestions.
 ```
 
-### 更新後に再レビューを頼む
+**更新後に再レビューを頼む**
 
 ```text
 Could you re-review the latest changes and check whether the previous findings have been addressed?
