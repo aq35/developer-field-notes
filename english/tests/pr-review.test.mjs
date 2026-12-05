@@ -6,7 +6,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 
 // require() also finds a globally installed Playwright through NODE_PATH.
-const { chromium } = createRequire(import.meta.url)('playwright');
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const vueBundle = require.resolve('vue/dist/vue.global.prod.js');
 
 const page = pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'pr-review.html')).href;
 let browser;
@@ -14,8 +16,16 @@ let browser;
 before(async () => { browser = await chromium.launch(); });
 after(async () => { await browser.close(); });
 
-async function open(hash = '') {
+// Serve the exact pinned Vue bundle locally in tests; keep production CDN/SRI unchanged.
+async function newTab() {
   const tab = await browser.newPage();
+  await tab.route('https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js', route =>
+    route.fulfill({ path: vueBundle, contentType: 'application/javascript', headers: { 'access-control-allow-origin': '*' } }));
+  return tab;
+}
+
+async function open(hash = '') {
+  const tab = await newTab();
   const errors = [];
   tab.on('pageerror', error => errors.push(error.message));
   await tab.goto(page + hash);
@@ -210,7 +220,7 @@ test('research pack is required and shared settings reproduce the same prompt', 
 });
 
 test('missing a pack prevents a misleading partial review tool', async () => {
-  const tab = await browser.newPage();
+  const tab = await newTab();
   await tab.addInitScript(() => {
     const packs = [];
     packs.push = function(pack) {
@@ -271,4 +281,34 @@ test('AWS connection review distinguishes client, backend and pinning evidence',
   assert.match(await ui.prompt(), /proxy client connections and proxy backend connections/);
   assert.match(await ui.prompt(), /do not infer active work or pinning from total connections alone/);
   assert.equal(await ui.count(), 8);
+});
+
+test('networking pack works independently of AWS and CDK', async () => {
+  const ui = await open('#packs=aws-networking&types=aws-net-controls&stage=design');
+  assert.equal(await ui.pack('aws').isChecked(), false);
+  for (const id of ['aws-net-sg','aws-net-nacl','aws-net-routes']) {
+    assert.equal(await ui.check(id).isChecked(), true);
+  }
+  const prompt = await ui.prompt();
+  assert.match(prompt, /stateful response traffic/);
+  assert.match(prompt, /both inbound and outbound directions/);
+  assert.match(prompt, /longest-prefix matching/);
+  assert.doesNotMatch(prompt, /AWS architecture and security/);
+  await ui.tab.locator('#review-stage').selectOption('implementation');
+  assert.equal(await ui.check('aws-net-routes').isChecked(), true);
+  const restored = await open(await ui.hash());
+  assert.equal(await restored.prompt(), await ui.prompt());
+  await ui.pack('aws-networking').uncheck();
+  assert.equal(await ui.check('aws-net-sg').count(), 0);
+  assert.doesNotMatch(await ui.prompt(), /AWS networking:/);
+});
+
+test('networking checks include learning links and distinguish evidence layers', async () => {
+  const ui = await open('#packs=aws-networking&types=aws-net-diagnosis');
+  assert.match(await ui.prompt(), /ACCEPT does not prove application success/);
+  assert.match(await ui.prompt(), /configuration analysis does not send traffic/);
+  const details = ui.check('aws-net-diagnosis').locator('xpath=ancestor::div[1]').locator('details.more');
+  await details.locator('summary').click();
+  assert.equal(await details.getByRole('link',{name:'Reachability Analyzer'}).getAttribute('href'),
+    'https://docs.aws.amazon.com/vpc/latest/userguide/reachability-analyzer.html');
 });

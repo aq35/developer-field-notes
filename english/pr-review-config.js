@@ -410,6 +410,95 @@ window.prReviewConfig = {
           "aws-cdk-change",
           "aws-cdk-evidence"
         ]
+      },
+      {
+        "id": "aws-net-addressing",
+        "pack": "aws-networking",
+        "label": "AWS Networking：VPC・CIDR・サブネット",
+        "checks": [
+          "aws-net-cidr",
+          "aws-net-subnets",
+          "aws-net-routes"
+        ]
+      },
+      {
+        "id": "aws-net-routes",
+        "pack": "aws-networking",
+        "label": "AWS Networking：ルートテーブル・IGW・NAT",
+        "checks": [
+          "aws-net-routes",
+          "aws-net-subnets",
+          "aws-net-nat"
+        ]
+      },
+      {
+        "id": "aws-net-controls",
+        "pack": "aws-networking",
+        "label": "AWS Networking：SG・NACL・通信制御",
+        "checks": [
+          "aws-net-sg",
+          "aws-net-nacl",
+          "aws-net-routes"
+        ]
+      },
+      {
+        "id": "aws-net-endpoints",
+        "pack": "aws-networking",
+        "label": "AWS Networking：VPC Endpoint・外部通信",
+        "checks": [
+          "aws-net-endpoints",
+          "aws-net-nat",
+          "aws-net-dns"
+        ]
+      },
+      {
+        "id": "aws-net-lb",
+        "pack": "aws-networking",
+        "label": "AWS Networking：ALB・NLB・ターゲット",
+        "checks": [
+          "aws-net-lb",
+          "aws-net-sg",
+          "aws-net-dns"
+        ]
+      },
+      {
+        "id": "aws-net-dns",
+        "pack": "aws-networking",
+        "label": "AWS Networking：Route 53・名前解決",
+        "checks": [
+          "aws-net-dns",
+          "aws-net-routes"
+        ]
+      },
+      {
+        "id": "aws-net-ipv6",
+        "pack": "aws-networking",
+        "label": "AWS Networking：IPv6・デュアルスタック",
+        "checks": [
+          "aws-net-ipv6",
+          "aws-net-routes",
+          "aws-net-sg"
+        ]
+      },
+      {
+        "id": "aws-net-interconnect",
+        "pack": "aws-networking",
+        "label": "AWS Networking：VPC間・オンプレ接続",
+        "checks": [
+          "aws-net-interconnect",
+          "aws-net-routes",
+          "aws-net-dns"
+        ]
+      },
+      {
+        "id": "aws-net-diagnosis",
+        "pack": "aws-networking",
+        "label": "AWS Networking：疎通確認・障害調査",
+        "checks": [
+          "aws-net-diagnosis",
+          "aws-net-routes",
+          "aws-net-sg"
+        ]
       }
     ],
     "defaultDepth": "standard",
@@ -448,6 +537,7 @@ window.prReviewConfig = {
     "gorm",
     "mysql",
     "graphql",
-    "aws"
+    "aws",
+    "aws-networking"
   ]
 };

@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 共通の原則 | どのプロジェクトにも当てはまる正しさ・安全性・保守性・調べ方 | `principles.js`、`research.js` |
 | アーキテクチャ | 構成に応じて必要になる観点 | `distributed.js` |
-| 技術 | 言語・ライブラリ・ミドルウェアごとの落とし穴 | `go.js`、`gorm.js`、`mysql.js`、`graphql.js`、`aws.js` |
+| 技術 | 言語・ライブラリ・ミドルウェアごとの落とし穴 | `go.js`、`gorm.js`、`mysql.js`、`graphql.js`、`aws.js`、`aws-networking.js` |
 | 業務ドメイン | 台帳・決済・ロボット制御など、業務の性質から来る観点 | まだない |
 
 プロジェクト固有の規約（AGENTS.md・ADR・PRD）はここに写さない。ツールの「プロジェクトの規約・参照する文書」欄でパスやURLを渡し、レビュー時にAIに読ませる。二重に管理すると、どちらかが古くなる。承認済みの決定を尊重するが、具体的な矛盾・安全性の問題・要件未達は指摘する。主目的に必須のパックは、その目的の間は解除できない。
@@ -42,3 +42,7 @@
 2. `pr-review-config.js` の `expectedPacks` にIDを追加し、`pr-review.html` に `<script src="./checks/ファイル名.js" defer></script>` を追加する。
 3. 必要なら `pr-review-config.js` の `changeTypes` に、`pack` を付けた変更の種類を追加する。共通の変更種別は技術非依存の `checks` / `designChecks` を持ち、技術固有の補足は `technologyChecks` に分離する。共通の観点は3つを目安にし、技術固有の補足を含めて8件を超える場合は画面の警告で絞る。
 4. `node english/validate-pr-review-config.js` と `node --test english/tests/pr-review.test.mjs` を実行する。
+
+## AWS Networkingの使い方
+
+AWS・CDKはアーキテクチャ全体を確認するパック、AWS Networkingは通信経路を深掘りする独立パック。ネットワーク変更だけなら後者のみを選択できる。両方を選んだ場合も同じ指摘は重複報告しない。詳細な学習手順は [AWS Networkingの読み解き方](aws-networking-guide.md) を参照。
