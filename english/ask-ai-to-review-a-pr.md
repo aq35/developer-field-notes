@@ -1,5 +1,11 @@
 # AIにPRレビューを頼みたい
 
+## ツールで依頼文を作る
+
+[バックエンドのPRレビュー依頼ツール](https://aq35.github.io/developer-field-notes/)で、PRの目的・レビュー段階・含まれる変更を選ぶと、確認してほしい観点の入った英文の依頼ができる。観点は5〜8件までに絞る。多すぎると指摘が浅くなったり、同じ問題を別の観点で重ねて報告されたりする。
+
+よく使う組み合わせは「この設定のURLをコピー」で残しておける。URLに入るのは選択内容だけで、PRのURLや入力した文章は入らない。観点が効いているかは[過去のPRで確かめる](pr-review-evals.md)。
+
 ## 初回レビューを頼む
 
 > このPRをレビューして。既存の動作が壊れそうな箇所があれば教えて。
@@ -30,7 +36,7 @@ Could you check whether this change breaks compatibility with existing clients?
 Could you check the latest changes and see whether the issues you found last time have been addressed?
 ```
 
-別の会話で頼むときは、確認してほしい指摘を添える。
+別の会話で頼むときは、確認してほしい指摘を添える。ツールではレビュー段階を「再レビュー（修正後）」にすると、前回の指摘を貼る欄が出る。
 
 ## 日本語か英語か
 

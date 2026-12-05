@@ -80,6 +80,12 @@
             <p class="hint" id="stage-hint">{{ review.stages[stage].hint }}</p>
           </div>
           <div>
+            <label class="label" for="response-language">AIの回答の言語</label>
+            <select id="response-language" v-model="language">
+              <option v-for="(option, id) in wording.languages" :key="id" :value="id">{{ option.label }}</option>
+            </select>
+          </div>
+          <div>
             <label class="label" for="pr-url">PRのURL（任意）</label>
             <input id="pr-url" type="url" v-model="url" placeholder="https://github.com/owner/repo/pull/123">
           </div>
@@ -91,6 +97,11 @@
             <label class="label" for="context">変更理由・守りたい挙動・対象外（任意）</label>
             <p class="hint" id="context-hint">差分や設計書から読み取れない前提を短く添えます。入力文はそのまま依頼に入ります。</p>
             <textarea id="context" rows="3" v-model="context" aria-describedby="context-hint"></textarea>
+          </div>
+          <div v-if="stage === 'rereview'">
+            <label class="label" for="previous-findings">前回の指摘</label>
+            <p class="hint" id="previous-hint">解消されたか確認したい指摘を貼り付けます。別の会話で頼むときは必須です。</p>
+            <textarea id="previous-findings" rows="4" v-model="previousFindings" aria-describedby="previous-hint"></textarea>
           </div>
         </div>
         <fieldset>
@@ -110,6 +121,7 @@
         </div>
         <div class="selection-actions" role="group" aria-label="レビュー観点の一括操作">
           <button type="button" @click="applyRecommendation('おすすめの観点に戻しました。')">おすすめに戻す</button>
+          <button type="button" @click="copyShareUrl">この設定のURLをコピー</button>
           <button type="button" @click="clearSelection" :disabled="selected.length === 0 && changeTypes.length === 0">すべて解除</button>
         </div>
         <template v-for="(group, index) in [design, ...implementation]" :key="group.label">
@@ -122,7 +134,7 @@
                   <input type="checkbox" :value="option.id" v-model="selected" :disabled="!isAvailable(option)">
                   <span class="choice-text">
                     <span>{{ option.label }}</span>
-                    <span class="choice-hint">{{ isAvailable(option) ? option.hint : '実装レビュー（PR差分）で選べます' }}</span>
+                    <span class="choice-hint">{{ isAvailable(option) ? option.hint : '差分を見るレビュー段階で選べます' }}</span>
                   </span>
                 </label>
               </div>
@@ -141,7 +153,7 @@
       </section>
     </div>
   </main>
-  <script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js" integrity="sha384-W/1Fp/LgAYO/oTn9Gs+PbeWuMuq1eQCnUMPCeg8POmMYchhzxctjEqtbiCIxDOON" crossorigin="anonymous" defer></script>
   <script src="./pr-review-config.js" defer></script>
   <script src="./pr-review.js" defer></script>
 </body>

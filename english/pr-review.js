@@ -20,15 +20,34 @@ function mountReviewTool(config) {
   const { design, implementation, review, prompt: wording } = config;
   const groups = [design, ...implementation];
   const allChecks = groups.flatMap(group => group.checks);
+  const checkIds = new Set(allChecks.map(check => check.id));
+  const typeIds = new Set(review.changeTypes.map(type => type.id));
+
+  // Only selections go in the URL; PR links and free text stay on this page.
+  function readSharedState() {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const list = (name, allowed) => (params.get(name) || '').split(',').filter(id => allowed.has(id));
+    const pick = (name, options, fallback) => Object.hasOwn(options, params.get(name) ?? '') ? params.get(name) : fallback;
+    return {
+      goal: pick('goal', review.goals, review.defaultGoal),
+      stage: pick('stage', review.stages, review.defaultStage),
+      language: pick('lang', wording.languages, wording.defaultLanguage),
+      changeTypes: list('types', typeIds),
+      checks: params.has('checks') ? list('checks', checkIds) : null
+    };
+  }
 
   createApp({
     setup() {
-      const goal = ref(review.defaultGoal);
-      const stage = ref(review.defaultStage);
+      const shared = readSharedState();
+      const goal = ref(shared.goal);
+      const stage = ref(shared.stage);
+      const language = ref(shared.language);
+      const previousFindings = ref('');
       const url = ref('');
       const designUrl = ref('');
       const context = ref('');
-      const changeTypes = ref([]);
+      const changeTypes = ref(shared.changeTypes);
       const selected = ref([]);
       const output = ref(null);
       const status = ref('');
@@ -36,7 +55,7 @@ function mountReviewTool(config) {
       const maxChecks = review.maxRecommendedChecks;
 
       function isAvailable(check) {
-        return !check.stages || check.stages.includes(stage.value);
+        return !check.requiresDiff || review.stages[stage.value].hasDiff;
       }
 
       function checksForChangeTypes(typeIds) {
@@ -65,7 +84,19 @@ function mountReviewTool(config) {
       });
 
       watch([goal, stage], () => applyRecommendation('目的と段階に合わせて、おすすめの観点を選び直しました。'));
-      applyRecommendation('');
+      if (shared.checks) {
+        selected.value = shared.checks;
+      } else {
+        applyRecommendation('');
+      }
+
+      const shareHash = computed(() => {
+        const params = new URLSearchParams({ goal: goal.value, stage: stage.value, lang: language.value });
+        if (changeTypes.value.length) params.set('types', changeTypes.value.join(','));
+        params.set('checks', allChecks.filter(check => selected.value.includes(check.id)).map(check => check.id).join(','));
+        return '#' + params.toString().replaceAll('%2C', ',');
+      });
+      watch(shareHash, hash => history.replaceState(null, '', hash), { immediate: true });
 
       const activeChecks = computed(() => allChecks.filter(check => isAvailable(check) && selected.value.includes(check.id)));
       const tooMany = computed(() => activeChecks.value.length > maxChecks);
@@ -91,6 +122,8 @@ function mountReviewTool(config) {
         const sections = [prUrl ? wording.withPrUrl.replace('{url}', () => prUrl) : wording.withoutPrUrl];
         if (designLink) sections.push(wording.designUrlLabel + ': ' + designLink);
         if (notes) sections.push(wording.contextHeading + ':\n' + notes);
+        const previous = previousFindings.value.trim();
+        if (stage.value === 'rereview' && previous) sections.push(wording.previousFindingsHeading + ':\n' + previous);
         sections.push(review.goals[goal.value].instruction, review.stages[stage.value].instruction);
 
         for (const group of groups) {
@@ -101,10 +134,20 @@ function mountReviewTool(config) {
         }
 
         sections.push(...wording.instructions.map(text => text.replaceAll('{maxFindings}', wording.maxFindings)));
+        sections.push(wording.languages[language.value].instruction);
         return sections.join('\n\n');
       });
 
       watch(prompt, () => { status.value = ''; });
+
+      async function copyShareUrl() {
+        try {
+          await navigator.clipboard.writeText(location.href);
+          notice.value = 'この設定のURLをコピーしました。PRのURLや入力した文章は含まれません。';
+        } catch {
+          notice.value = 'コピーできませんでした。アドレスバーのURLをそのまま共有できます。';
+        }
+      }
 
       async function copyPrompt() {
         try {
@@ -117,7 +160,7 @@ function mountReviewTool(config) {
         }
       }
 
-      return { review, goal, stage, design, implementation, maxFindings: wording.maxFindings, maxChecks, isAvailable, selectedChecks, availableCount, activeChecks, tooMany, clearSelection, applyRecommendation, url, designUrl, context, changeTypes, selected, output, status, notice, prompt, copyPrompt };
+      return { review, wording, goal, stage, language, previousFindings, copyShareUrl, design, implementation, maxFindings: wording.maxFindings, maxChecks, isAvailable, selectedChecks, availableCount, activeChecks, tooMany, clearSelection, applyRecommendation, url, designUrl, context, changeTypes, selected, output, status, notice, prompt, copyPrompt };
     }
   }).mount('#app');
 }
