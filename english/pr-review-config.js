@@ -96,12 +96,17 @@ window.prReviewConfig = {
         {
           "id": "retries",
           "label": "リトライ・二重実行・部分失敗",
-          "text": "Where the change performs writes or calls another service, check what happens on retries, duplicate requests, and partial failures."
+          "text": "Where the change writes data, calls another service, or publishes messages, identify what a client, job runner, or message consumer may retry. Check whether a repeated request or a failure partway through leaves duplicate records, lost updates, or state that disagrees across systems, and whether an idempotency key, unique constraint, or compensating step prevents it. Cite the operation and describe the sequence of events that causes the problem."
         },
         {
           "id": "concurrent-invariants",
           "label": "同時実行で業務ルールを守れるか",
           "text": "Where independent requests or jobs can update the same data, identify the business rules that must hold under concurrent writes. Check whether database constraints, conditional updates, or the chosen transaction and locking strategy enforce those rules. Cite the affected write path and identify a missing concurrency test when it would verify the rule."
+        },
+        {
+          "id": "input-sensitive-data",
+          "label": "入力検証・機密情報や個人情報の露出",
+          "text": "For new or changed inputs, check validation of type, range, and size where untrusted data enters, and safe use of that data in SQL, file paths, and outbound requests. Check that secrets, tokens, and personal data are not exposed in logs, error messages, API responses, or analytics events unless the requirement needs them. Cite the input or output path involved."
         },
         {
           "id": "release-rollback",
@@ -147,7 +152,7 @@ window.prReviewConfig = {
         {
           "id": "go-context",
           "label": "context・タイムアウト・エラーの伝播",
-          "text": "Check cancellation and deadline propagation and whether errors reach the caller with meaningful context."
+          "text": "Check that changed code passes the caller's context to database, network, and other long-running calls instead of starting from context.Background, and that a timeout bounds any external call that could block. Check that wrapped errors identify the failed operation and still match errors.Is or errors.As where callers depend on them."
         },
         {
           "id": "go-concurrency",
@@ -167,12 +172,12 @@ window.prReviewConfig = {
         {
           "id": "gorm-tx",
           "label": "トランザクション境界・ロールバック",
-          "text": "Check that operations meant to be atomic use the same transaction handle and that errors trigger rollback."
+          "text": "Check that operations meant to be atomic all use the transaction handle rather than the outer DB handle, including inside helper and repository functions. Check that every error path rolls back, that external calls or message publishing inside the transaction cannot leave other systems out of step after a rollback, and that the transaction does not hold locks while waiting on slow work."
         },
         {
           "id": "gorm-loading",
           "label": "関連データ取得・Preload・N+1",
-          "text": "Check loading of changed associations for N+1 queries or unnecessary data loading."
+          "text": "For changed associations and list paths, check for queries executed once per parent row (N+1), Preload or Joins that load rows or columns the response does not use, and association conditions applied where intended. When the impact is material, estimate the query count for a representative list size."
         }
       ]
     },
@@ -187,12 +192,22 @@ window.prReviewConfig = {
         {
           "id": "mysql-query",
           "label": "実行計画・インデックス・ロック",
-          "text": "For changed queries on critical paths, check index usage and lock impact. Ask for an execution plan when the diff alone cannot establish the impact."
+          "text": "For changed queries on request paths or large tables, check whether the WHERE, JOIN, and ORDER BY columns can use an existing or added index, and whether locking reads or range updates could lock more rows than intended under the isolation level in use. Ask for EXPLAIN output on representative data when the diff alone cannot establish the impact."
         },
         {
           "id": "mysql-migration",
           "label": "スキーマ変更・移行順序・切り戻し",
-          "text": "Check schema migration order, backfill and lock impact, compatibility with old and new application versions, and rollback feasibility."
+          "text": "Check schema migration order, whether DDL on large tables runs online or blocks writes, compatibility with old and new application versions during rollout, and rollback feasibility. Flag destructive changes, such as dropping or renaming a column, released together with the code that stops using it; these usually belong in a later release."
+        },
+        {
+          "id": "mysql-migration-unit",
+          "label": "マイグレーションの単位が機能・変更目的と対応しているか",
+          "text": "Check that each schema migration in this change corresponds to one feature or change purpose, so it can be reviewed, applied, and rolled back together with the code that needs it. Flag migrations that bundle unrelated tables or purposes, schema changes this PR's code does not use, and schema the code depends on that is missing or delivered in an order that lets the code deploy first. A feature may span several migrations across releases, such as adding a column, backfilling it, then adding NOT NULL; check that each step is safe to deploy on its own. Don't ask for a split when changes must be applied together, such as a new table and the foreign keys that reference it."
+        },
+        {
+          "id": "mysql-backfill",
+          "label": "既存データの移行・バックフィルの安全性",
+          "text": "If the change updates or migrates existing rows, check how the target rows are selected, whether the job can be re-run or resumed after a partial failure without corrupting data, and whether batch size and pacing avoid long locks or replication lag. Check how rows written by the application while the job runs are handled and how completion is verified. State the assumed row count when estimating impact."
         }
       ]
     },
@@ -222,7 +237,7 @@ window.prReviewConfig = {
         {
           "id": "graphql-list",
           "label": "ページング・バッチ取得",
-          "text": "For changed list fields, check pagination boundaries, stable ordering, and whether resolver queries are batched where needed."
+          "text": "For changed list fields, check that page size has an upper bound, that ordering is deterministic with a unique tiebreaker so pages do not skip or repeat items, and that fields resolved per item are batched, for example with a DataLoader."
         }
       ]
     }
