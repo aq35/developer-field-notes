@@ -26,6 +26,9 @@
     .choice.unavailable { cursor: default; background: #f4f6fa; color: #63718a; }
     .types { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-top: 8px; }
     .count { font-weight: 700; }
+    .badge { font-size: .75rem; font-weight: 700; color: #0055a5; background: #e3efff; border-radius: 6px; padding: 0 6px; margin-left: 6px; white-space: nowrap; }
+    .version { font-size: .8125rem; color: #63718a; margin-top: 24px; }
+    .mobile-copy { display: none; }
     .warning { color: #8a4b00; background: #fff6e5; border: 1px solid #f0c27a; border-radius: 8px; padding: 8px 12px; }
     input[type=checkbox] { width: 17px; height: 17px; margin: 4px 0 0; accent-color: #0062c4; }
     input[type=url], select, textarea { width: 100%; display: block; margin-top: 6px; padding: 10px 12px; border: 1px solid #8996ab; border-radius: 8px; color: inherit; background: white; font: inherit; }
@@ -52,7 +55,10 @@
     .selection-actions button:disabled { color: #63718a; border-color: #d7dfeb; cursor: default; }
     :focus-visible { outline: 3px solid #006ce0; outline-offset: 3px; }
     #output { background: #f5f8fc; margin-top: 16px; border-color: #d7dfeb; font: .9rem/1.7 ui-monospace, monospace; }
-    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } .preview-panel { position: static; } main { padding: 24px 16px; } }
+    @media (max-width: 720px) {
+      .grid { grid-template-columns: 1fr; } .preview-panel { position: static; } main { padding: 24px 16px 96px; }
+      .mobile-copy { display: flex; gap: 8px; align-items: center; justify-content: space-between; position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px; background: white; border-top: 1px solid #d7dfeb; }
+    }
   </style>
 </head>
 <body>
@@ -80,6 +86,13 @@
             <p class="hint" id="stage-hint">{{ review.stages[stage].hint }}</p>
           </div>
           <div>
+            <label class="label" for="review-depth">レビューの深さ</label>
+            <select id="review-depth" v-model="depth" aria-describedby="depth-hint">
+              <option v-for="(option, id) in review.depths" :key="id" :value="id">{{ option.label }}</option>
+            </select>
+            <p class="hint" id="depth-hint">{{ review.depths[depth].hint }}指摘は最大{{ maxFindings }}件です（重大な指摘は件数に含めません）。</p>
+          </div>
+          <div>
             <label class="label" for="response-language">AIの回答の言語</label>
             <select id="response-language" v-model="language">
               <option v-for="(option, id) in wording.languages" :key="id" :value="id">{{ option.label }}</option>
@@ -95,7 +108,7 @@
           </div>
           <div>
             <label class="label" for="context">変更理由・守りたい挙動・対象外（任意）</label>
-            <p class="hint" id="context-hint">差分や設計書から読み取れない前提を短く添えます。入力文はそのまま依頼に入ります。</p>
+            <p class="hint" id="context-hint">差分や設計書から読み取れない前提を短く添えます。入力文はそのまま依頼に入ります。社外のAIに業務の情報を渡す前に、所属先のルールで許されているか確認してください。</p>
             <textarea id="context" rows="3" v-model="context" aria-describedby="context-hint"></textarea>
           </div>
           <div v-if="stage === 'rereview'">
@@ -106,7 +119,7 @@
         </div>
         <fieldset>
           <legend>このPRに含まれる変更</legend>
-          <p class="hint">当てはまるものを選ぶと、関係する観点が自動で選ばれます。</p>
+          <p class="hint">当てはまるものを選ぶと、関係する観点が自動で選ばれます。手動で付け外しした観点は、目的や変更の種類を変えても保たれます。</p>
           <div class="types">
             <label class="choice" v-for="type in review.changeTypes" :key="type.id">
               <input type="checkbox" :value="type.id" v-model="changeTypes">
@@ -120,9 +133,9 @@
           <p class="hint" v-if="notice">{{ notice }}</p>
         </div>
         <div class="selection-actions" role="group" aria-label="レビュー観点の一括操作">
-          <button type="button" @click="applyRecommendation('おすすめの観点に戻しました。')">おすすめに戻す</button>
+          <button type="button" @click="resetToRecommended">おすすめに戻す</button>
           <button type="button" @click="copyShareUrl">この設定のURLをコピー</button>
-          <button type="button" @click="clearSelection" :disabled="selected.length === 0 && changeTypes.length === 0">すべて解除</button>
+          <button type="button" @click="clearSelection" :disabled="activeChecks.length === 0 && changeTypes.length === 0">すべて解除</button>
         </div>
         <template v-for="(group, index) in [design, ...implementation]" :key="group.label">
           <component :is="index === 0 ? 'div' : 'details'" :open="index === 0 || selectedChecks(group).length > 0 || undefined">
@@ -131,10 +144,10 @@
               <legend v-if="index === 0">{{ group.label }}</legend>
               <div class="choices">
                 <label class="choice" :class="{ unavailable: !isAvailable(option) }" v-for="option in group.checks" :key="option.id">
-                  <input type="checkbox" :value="option.id" v-model="selected" :disabled="!isAvailable(option)">
+                  <input type="checkbox" :data-check="option.id" :checked="isSelected(option)" :disabled="!isAvailable(option)" @change="toggle(option, $event.target.checked)">
                   <span class="choice-text">
-                    <span>{{ option.label }}</span>
-                    <span class="choice-hint">{{ isAvailable(option) ? option.hint : '差分を見るレビュー段階で選べます' }}</span>
+                    <span>{{ option.label }}<span class="badge" v-if="isAutomatic(option)">おすすめ</span></span>
+                    <span class="choice-hint">{{ hintFor(option) }}</span>
                   </span>
                 </label>
               </div>
@@ -147,10 +160,15 @@
           <h2 id="preview">英文プレビュー</h2>
           <button type="button" @click="copyPrompt">英文をコピー</button>
         </div>
-        <p class="hint">選んだ目的と段階に関係する重要な指摘を、最大{{ maxFindings }}件まで依頼します。</p>
+        <p class="hint">選んだ目的と段階に関係する重要な指摘を、最大{{ maxFindings }}件まで依頼します。重大な指摘は件数に含めません。</p>
         <textarea id="output" ref="output" :value="prompt" rows="17" readonly lang="en" aria-labelledby="preview"></textarea>
         <p class="hint" role="status">{{ status }}</p>
+        <p class="version">観点の版：{{ version }}（評価の記録に使います）</p>
       </section>
+      <div class="mobile-copy">
+        <span class="hint">{{ status || `観点 ${activeChecks.length}件・指摘は最大${maxFindings}件` }}</span>
+        <button type="button" @click="copyPrompt">英文をコピー</button>
+      </div>
     </div>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js" integrity="sha384-W/1Fp/LgAYO/oTn9Gs+PbeWuMuq1eQCnUMPCeg8POmMYchhzxctjEqtbiCIxDOON" crossorigin="anonymous" defer></script>
