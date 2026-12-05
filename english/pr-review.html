@@ -21,8 +21,17 @@
     .choices { display: grid; gap: 8px; margin-top: 8px; }
     .choice { display: flex; align-items: start; gap: 10px; padding: 9px 12px; border: 1px solid #d7dfeb; border-radius: 10px; cursor: pointer; }
     .choice:has(:checked) { background: #edf6ff; border-color: #6ea8e5; }
+    .group-choice { display: flex; align-items: start; gap: 10px; margin-top: 8px; font-weight: 700; cursor: pointer; }
     input[type=checkbox] { width: 17px; height: 17px; margin: 4px 0 0; accent-color: #0062c4; }
-    input[type=url], textarea { width: 100%; display: block; margin-top: 6px; padding: 10px 12px; border: 1px solid #8996ab; border-radius: 8px; color: inherit; background: white; font: inherit; }
+    input[type=url], select, textarea { width: 100%; display: block; margin-top: 6px; padding: 10px 12px; border: 1px solid #8996ab; border-radius: 8px; color: inherit; background: white; font: inherit; }
+    select {
+      appearance: none;
+      padding-right: 32px;
+      background:
+        linear-gradient(45deg, transparent 50%, #485770 50%) calc(100% - 19px) center / 5px 5px no-repeat,
+        linear-gradient(135deg, #485770 50%, transparent 50%) calc(100% - 14px) center / 5px 5px no-repeat white;
+    }
+    @media (forced-colors: active) { select { appearance: auto; } }
     textarea { resize: vertical; }
     .hint { font-size: .875rem; }
     .fields { display: grid; gap: 14px; }
@@ -32,6 +41,10 @@
     .heading { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
     button { border: 0; border-radius: 20px; padding: 8px 16px; font: inherit; font-weight: 700; background: #0062c4; color: white; cursor: pointer; }
     button:hover { background: #004f9f; }
+    .selection-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .selection-actions button { background: white; border: 1px solid #8996ab; color: #0055a5; padding: 6px 12px; }
+    .selection-actions button:hover:not(:disabled) { background: #edf6ff; }
+    .selection-actions button:disabled { color: #63718a; border-color: #d7dfeb; cursor: default; }
     :focus-visible { outline: 3px solid #006ce0; outline-offset: 3px; }
     #output { background: #f5f8fc; margin-top: 16px; border-color: #d7dfeb; font: .9rem/1.7 ui-monospace, monospace; }
     @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } .preview-panel { position: static; } main { padding: 24px 16px; } }
@@ -49,11 +62,24 @@
         <h2 id="settings">レビュー設定</h2>
         <div class="fields">
           <div>
+            <label class="label" for="review-goal">PRの主目的</label>
+            <select id="review-goal" v-model="goal">
+              <option v-for="(option, id) in review.goals" :key="id" :value="id">{{ option.label }}</option>
+            </select>
+          </div>
+          <div>
+            <label class="label" for="review-stage">レビュー段階</label>
+            <select id="review-stage" v-model="stage" aria-describedby="stage-hint">
+              <option v-for="(option, id) in review.stages" :key="id" :value="id">{{ option.label }}</option>
+            </select>
+            <p class="hint" id="stage-hint">{{ review.stages[stage].hint }}</p>
+          </div>
+          <div>
             <label class="label" for="pr-url">PRのURL（任意）</label>
             <input id="pr-url" type="url" v-model="url" placeholder="https://github.com/owner/repo/pull/123">
           </div>
           <div>
-            <label class="label" for="design-url">詳細設計のURL（任意）</label>
+            <label class="label" for="design-url">設計書・ADRのURL（任意）</label>
             <input id="design-url" type="url" v-model="designUrl">
           </div>
           <div>
@@ -62,8 +88,18 @@
             <textarea id="context" rows="3" v-model="context" aria-describedby="context-hint"></textarea>
           </div>
         </div>
+        <div class="selection-actions" role="group" aria-label="レビュー観点の一括操作">
+          <button type="button" @click="selectAll" :disabled="selected.length === allChecks.length">すべて選択</button>
+          <button type="button" @click="clearSelection" :disabled="selected.length === 0">すべて解除</button>
+        </div>
         <fieldset>
           <legend>{{ design.label }}</legend>
+          <label class="group-choice">
+            <input type="checkbox" :checked="design.checks.length > 0 && selectedChecks(design).length === design.checks.length"
+              :indeterminate.prop="isPartiallySelected(design)" :disabled="!design.checks.length"
+              :aria-label="design.label + 'をまとめてチェック'" @change="setGroupSelection(design, $event.target.checked)">
+            このカテゴリをまとめてチェック
+          </label>
           <div class="choices">
             <label class="choice" v-for="option in design.checks" :key="option.id">
               <input type="checkbox" :value="option.id" v-model="selected">
@@ -74,6 +110,12 @@
         <details v-for="group in implementation" :key="group.label">
           <summary>{{ group.label }}（{{ selectedChecks(group).length }}/{{ group.checks.length }}件選択）</summary>
           <fieldset :aria-label="group.label">
+            <label class="group-choice">
+              <input type="checkbox" :checked="group.checks.length > 0 && selectedChecks(group).length === group.checks.length"
+                :indeterminate.prop="isPartiallySelected(group)" :disabled="!group.checks.length"
+                :aria-label="group.label + 'をまとめてチェック'" @change="setGroupSelection(group, $event.target.checked)">
+              このカテゴリをまとめてチェック
+            </label>
             <div class="choices">
               <label class="choice" v-for="option in group.checks" :key="option.id">
                 <input type="checkbox" :value="option.id" v-model="selected">
@@ -88,13 +130,14 @@
           <h2 id="preview">英文プレビュー</h2>
           <button type="button" @click="copyPrompt">英文をコピー</button>
         </div>
-        <p class="hint">今回の差分と直接影響する箇所を対象に、重要な指摘を最大{{ maxFindings }}件まで依頼します。</p>
+        <p class="hint">選んだ目的と段階に関係する重要な指摘を、最大{{ maxFindings }}件まで依頼します。</p>
         <textarea id="output" ref="output" :value="prompt" rows="17" readonly lang="en" aria-labelledby="preview"></textarea>
         <p class="hint" role="status">{{ status }}</p>
       </section>
     </div>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js" defer></script>
+  <script src="./pr-review-config.js" defer></script>
   <script src="./pr-review.js" defer></script>
 </body>
 </html>

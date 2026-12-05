@@ -1,0 +1,189 @@
+// Keep the review wording here so the same configuration works in file:// and on GitHub Pages.
+window.prReviewConfig = {
+  "prompt": {
+    "withPrUrl": "Please review this backend pull request: {url}",
+    "withoutPrUrl": "Please review this backend change.",
+    "designUrlLabel": "Design document or ADR",
+    "contextHeading": "PR context and constraints",
+    "maxFindings": 5,
+    "instructions": [
+      "Apply each selected check only where relevant to the review goal and stage. Skip style-only issues and unrelated improvements.",
+      "Report up to {maxFindings} material findings, most important first. For each, cite the relevant evidence, explain when the issue matters and what it affects, and say whether it needs to be addressed now or can be followed up.",
+      "If no material issues are found, say so. State what you could not verify. If a missing requirement, constraint, or design decision blocks a conclusion, ask one focused question rather than guessing. Review only; don't edit files."
+    ]
+  },
+  "review": {
+    "defaultGoal": "feature",
+    "defaultStage": "implementation",
+    "goals": {
+      "architecture": {
+        "label": "アーキテクチャ変更",
+        "instruction": "Identify the problem or constraint motivating the architecture change and check why the proposed approach addresses it. Use the design document or ADR and the stated constraints. Look for consequential gaps in affected component responsibilities, data ownership, quality requirements, migration, or ongoing operating cost."
+      },
+      "feature": {
+        "label": "機能追加・変更",
+        "instruction": "Use the stated user or business goal and acceptance criteria. Look for gaps between the requested behavior and the proposed or implemented behavior, including relevant failure cases and effects on existing clients. Flag changes outside the stated feature scope."
+      },
+      "refactor": {
+        "label": "リファクタリング",
+        "instruction": "Check whether the change addresses the stated maintenance problem while preserving observable behavior. Look for unintended changes to API responses, errors, or persisted data and side effects. Look for before-and-after evidence, and call out intentional behavior changes that should be reviewed separately."
+      }
+    },
+    "stages": {
+      "design": {
+        "label": "設計レビュー（実装前）",
+        "hint": "設計書・ADR、変更理由や制約をもとに判断します。",
+        "instruction": "Review the proposal using the available design document, requirements, and context. Focus on decisions and directly affected contracts. Cite the relevant design section or stated requirement. Check how the proposal can be verified without assuming a code diff or test results."
+      },
+      "implementation": {
+        "label": "実装レビュー（PR差分）",
+        "hint": "PRの差分と直接影響する箇所を確認します。",
+        "instruction": "Review the PR diff and directly affected code paths against the stated requirements or agreed design. Cite file and line when available, and identify the tests that cover the behavior or the specific test case that is missing. Revisit design decisions only where the change conflicts with a constraint or exposes a concrete risk."
+      }
+    }
+  },
+  "design": {
+    "label": "詳細設計・PRスコープ",
+    "heading": "Design and PR scope",
+    "checks": [
+      {
+        "id": "why",
+        "label": "なぜ変更するのか・なぜこの方針か",
+        "text": "Check whether the change explains the problem, the applicable constraints, and why this approach fits them.",
+        "defaultSelected": true
+      },
+      {
+        "id": "alignment",
+        "label": "設計・実装が変更理由と受け入れ条件に応えているか",
+        "text": "Trace the stated reason and acceptance criteria to the design or implementation under review. Flag concrete mismatches and gaps in how they are verified.",
+        "defaultSelected": true
+      },
+      {
+        "id": "scope",
+        "label": "PRの範囲・依存する変更・分割の妥当性",
+        "text": "Check whether the proposed or implemented changes fit the stated scope. Flag unrelated work or missing dependencies. Suggest a split only if the parts can be reviewed and delivered safely on their own.",
+        "defaultSelected": true
+      },
+      {
+        "id": "removals",
+        "label": "削除の理由・必要な挙動の消失・不要物の残り",
+        "text": "Tie each material removal to the stated reason for this change. Check remaining callers, tests, and contracts before concluding that something is safe to remove. Flag behavior lost without a stated reason and material leftovers made obsolete by this change. If a prospective merge result is available, compare it with the target branch to spot changes lost during conflict resolution.",
+        "defaultSelected": true
+      },
+      {
+        "id": "complexity",
+        "label": "目的に対して実装・運用が複雑すぎないか",
+        "text": "Flag complexity or operating cost introduced by this PR only when it materially outweighs the stated benefit. Mention at most one simpler approach that meets the same constraints."
+      }
+    ]
+  },
+  "implementation": [
+    {
+      "label": "バックエンド共通",
+      "heading": "Backend behavior",
+      "checks": [
+        {
+          "id": "regression",
+          "label": "既存機能の退行・テスト漏れ",
+          "text": "Check for regression risks and gaps in existing or planned tests, prioritizing failure and boundary cases with observable impact.",
+          "defaultSelected": true
+        },
+        {
+          "id": "retries",
+          "label": "リトライ・二重実行・部分失敗",
+          "text": "Where the change performs writes or calls another service, check what happens on retries, duplicate requests, and partial failures."
+        },
+        {
+          "id": "observability",
+          "label": "ログレベル・業務対応・出力量とコスト",
+          "text": "Check changed logging against the project's severity conventions and alert routing. Distinguish expected business outcomes or recovered retries from failures that require support or on-call action. Check whether the logs and metrics provide enough context to diagnose those failures. Look for duplicate logging across layers and high-volume logs in loops, retries, or common paths. When material, estimate added log events and ingestion volume with stated assumptions, and suggest ways to reduce noise while preserving required audit and incident evidence."
+        },
+        {
+          "id": "comments",
+          "label": "コメントの妥当性・仕様変更や機能削除への追従",
+          "text": "Review comments affected by this change, including nearby comments left behind by a removal. Flag stale or misleading comments about removed behavior, changed business rules, or duplicated values that can drift from the authoritative implementation or specification. Keep comments that explain intent, constraints, or non-obvious contracts. Report only issues likely to mislead readers or cause maintenance errors."
+        }
+      ]
+    },
+    {
+      "label": "Go",
+      "checks": [
+        {
+          "id": "go-context",
+          "label": "context・タイムアウト・エラーの伝播",
+          "text": "Check cancellation and deadline propagation and whether errors reach the caller with meaningful context."
+        },
+        {
+          "id": "go-concurrency",
+          "label": "goroutine・共有状態・後片付け",
+          "text": "If the change introduces concurrency, check goroutine lifetime, synchronization of shared state, and cleanup on error or cancellation."
+        }
+      ]
+    },
+    {
+      "label": "GORM",
+      "checks": [
+        {
+          "id": "gorm-writes",
+          "label": "検索・更新条件、ゼロ値、更新対象",
+          "text": "Check the generated SQL and intended row scope for changed queries and writes. Verify how the selected update method treats zero values and omitted fields."
+        },
+        {
+          "id": "gorm-tx",
+          "label": "トランザクション境界・ロールバック",
+          "text": "Check that operations meant to be atomic use the same transaction handle and that errors trigger rollback."
+        },
+        {
+          "id": "gorm-loading",
+          "label": "関連データ取得・Preload・N+1",
+          "text": "Check loading of changed associations for N+1 queries or unnecessary data loading."
+        }
+      ]
+    },
+    {
+      "label": "MySQL",
+      "checks": [
+        {
+          "id": "mysql-query-count",
+          "label": "GoからのSQL実行回数・一括取得／更新",
+          "text": "Check how many SQL statements the changed Go path executes per request or job and how the count scales with input size. Look for queries in loops, repeated lookups, or per-row writes that could be removed or batched. If there is a material opportunity, suggest one concrete alternative and compare the before and after query counts for a representative input using SQL logs, traces, or clearly labeled estimates. Check that it preserves behavior, transaction boundaries, and failure handling without excessive data loading or lock duration."
+        },
+        {
+          "id": "mysql-query",
+          "label": "実行計画・インデックス・ロック",
+          "text": "For changed queries on critical paths, check index usage and lock impact. Ask for an execution plan when the diff alone cannot establish the impact."
+        },
+        {
+          "id": "mysql-migration",
+          "label": "スキーマ変更・移行順序・切り戻し",
+          "text": "Check schema migration order, backfill and lock impact, compatibility with old and new application versions, and rollback feasibility."
+        }
+      ]
+    },
+    {
+      "label": "GraphQL",
+      "checks": [
+        {
+          "id": "graphql-schema",
+          "label": "スキーマ互換性・null・必須引数",
+          "text": "Check schema compatibility for existing clients, especially field removals or renames, nullability changes, and new required arguments."
+        },
+        {
+          "id": "graphql-submodule",
+          "label": "サブモジュール管理のスキーマ差分・参照コミット",
+          "text": "If the PR uses a GraphQL schema submodule, compare the schema at the commits pinned by the base and proposed versions of the parent repository. Check that the proposed pin and schema changes match the PR's purpose, existing client operations remain valid, and the resolvers and any generated code agree with the pinned schema. Confirm CI can fetch the proposed commit when there is evidence. If either revision or its schema diff is unavailable, state that the submodule schema could not be verified."
+        },
+        {
+          "id": "graphql-resolver",
+          "label": "resolverの認可・エラー・副作用",
+          "text": "Check that changed resolvers preserve the expected authorization and error behavior and that mutations have the intended side effects."
+        },
+        {
+          "id": "graphql-list",
+          "label": "ページング・バッチ取得",
+          "text": "For changed list fields, check pagination boundaries, stable ordering, and whether resolver queries are batched where needed."
+        }
+      ]
+    }
+  ]
+};

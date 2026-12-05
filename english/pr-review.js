@@ -1,4 +1,4 @@
-async function loadReviewTool() {
+function loadReviewTool() {
   const loadError = document.getElementById('load-error');
   if (!window.Vue) {
     loadError.textContent = 'Vueを読み込めませんでした。ネット接続を確認して再読み込みしてください。';
@@ -6,41 +6,54 @@ async function loadReviewTool() {
     return;
   }
 
-  if (location.protocol === 'file:') {
-    loadError.textContent = 'レビュー観点のJSONを読み込むには、リポジトリのルートで python3 -m http.server 8000 --bind 127.0.0.1 を実行し、http://127.0.0.1:8000/english/pr-review.html を開いてください。';
+  if (!window.prReviewConfig) {
+    loadError.textContent = 'レビュー観点を読み込めませんでした。pr-review-config.js がHTMLと同じフォルダにあるか確認してください。';
     loadError.hidden = false;
     return;
   }
 
-  try {
-    const response = await fetch('./pr-review.json');
-    if (!response.ok) throw new Error('HTTP ' + response.status);
-    mountReviewTool(await response.json());
-  } catch (error) {
-    console.error('Failed to load PR review configuration', error);
-    loadError.textContent = 'pr-review.json を読み込めませんでした。ファイルの場所とJSONの構文を確認してください。';
-    loadError.hidden = false;
-  }
+  mountReviewTool(window.prReviewConfig);
 }
 
 function mountReviewTool(config) {
   const { computed, createApp, ref, watch } = Vue;
-  const { design, implementation, prompt: wording } = config;
+  const { design, implementation, review, prompt: wording } = config;
   const groups = [design, ...implementation];
+  const allChecks = groups.flatMap(group => group.checks);
 
   createApp({
     setup() {
+      const goal = ref(review.defaultGoal);
+      const stage = ref(review.defaultStage);
       const url = ref('');
       const designUrl = ref('');
       const context = ref('');
-      const selected = ref(groups.flatMap(group =>
-        group.checks.filter(check => check.defaultSelected).map(check => check.id)
-      ));
+      const selected = ref(allChecks.filter(check => check.defaultSelected).map(check => check.id));
       const output = ref(null);
       const status = ref('');
 
       function selectedChecks(group) {
         return group.checks.filter(check => selected.value.includes(check.id));
+      }
+
+      function isPartiallySelected(group) {
+        const count = selectedChecks(group).length;
+        return count > 0 && count < group.checks.length;
+      }
+
+      function setGroupSelection(group, checked) {
+        const ids = group.checks.map(check => check.id);
+        selected.value = checked
+          ? [...new Set([...selected.value, ...ids])]
+          : selected.value.filter(id => !ids.includes(id));
+      }
+
+      function selectAll() {
+        selected.value = allChecks.map(check => check.id);
+      }
+
+      function clearSelection() {
+        selected.value = [];
       }
 
       const prompt = computed(() => {
@@ -50,6 +63,7 @@ function mountReviewTool(config) {
         const sections = [prUrl ? wording.withPrUrl.replace('{url}', () => prUrl) : wording.withoutPrUrl];
         if (designLink) sections.push(wording.designUrlLabel + ': ' + designLink);
         if (notes) sections.push(wording.contextHeading + ':\n' + notes);
+        sections.push(review.goals[goal.value].instruction, review.stages[stage.value].instruction);
 
         for (const group of groups) {
           const checks = selectedChecks(group);
@@ -75,7 +89,7 @@ function mountReviewTool(config) {
         }
       }
 
-      return { design, implementation, maxFindings: wording.maxFindings, selectedChecks, url, designUrl, context, selected, output, status, prompt, copyPrompt };
+      return { review, goal, stage, design, implementation, allChecks, maxFindings: wording.maxFindings, selectedChecks, isPartiallySelected, setGroupSelection, selectAll, clearSelection, url, designUrl, context, selected, output, status, prompt, copyPrompt };
     }
   }).mount('#app');
 }
