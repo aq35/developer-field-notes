@@ -120,7 +120,7 @@
           </div>
           <div>
             <label class="label" for="conventions">プロジェクトの規約・参照する文書（任意）</label>
-            <p class="hint" id="conventions-hint">AGENTS.md・ADR・PRDなど、レビューで守ってほしい規約のパスやURLを1行に1つ書きます。ここに書いた規約は、一般的な観点より優先されます。</p>
+            <p class="hint" id="conventions-hint">AGENTS.md・ADR・PRDなど、レビューで守ってほしい規約のパスやURLを1行に1つ書きます。承認済みの決定を尊重しますが、具体的な矛盾や安全上の問題は指摘します。</p>
             <textarea id="conventions" rows="2" v-model="conventions" aria-describedby="conventions-hint" placeholder="AGENTS.md&#10;docs/adr/0003-command-delivery.md"></textarea>
           </div>
           <div v-if="stage === 'rereview'">
@@ -136,10 +136,10 @@
             <div class="layer-label">{{ layer.label }}</div>
             <div class="types">
               <label class="choice" v-for="pack in layer.packs" :key="pack.id">
-                <input type="checkbox" :data-pack="pack.id" :value="pack.id" v-model="enabledPacks">
+                <input type="checkbox" :data-pack="pack.id" :value="pack.id" v-model="enabledPacks" :disabled="isRequiredPack(pack.id)">
                 <span class="choice-text">
                   <span>{{ pack.label }}</span>
-                  <span class="choice-hint">{{ pack.description }}</span>
+                  <span class="choice-hint">{{ pack.description }}{{ isRequiredPack(pack.id) ? '（現在の主目的に必須）' : '' }}</span>
                 </span>
               </label>
             </div>

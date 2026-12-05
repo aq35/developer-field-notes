@@ -9,7 +9,7 @@
 | 技術 | 言語・ライブラリ・ミドルウェアごとの落とし穴 | `go.js`、`gorm.js`、`mysql.js`、`graphql.js` |
 | 業務ドメイン | 台帳・決済・ロボット制御など、業務の性質から来る観点 | まだない |
 
-プロジェクト固有の規約（AGENTS.md・ADR・PRD）はここに写さない。ツールの「プロジェクトの規約・参照する文書」欄でパスやURLを渡し、レビュー時にAIに読ませる。二重に管理すると、どちらかが古くなる。
+プロジェクト固有の規約（AGENTS.md・ADR・PRD）はここに写さない。ツールの「プロジェクトの規約・参照する文書」欄でパスやURLを渡し、レビュー時にAIに読ませる。二重に管理すると、どちらかが古くなる。承認済みの決定を尊重するが、具体的な矛盾・安全性の問題・要件未達は指摘する。主目的に必須のパックは、その目的の間は解除できない。
 
 ## 観点の書き方
 
@@ -38,6 +38,6 @@
 ## パックを追加する手順
 
 1. `checks/` に新しいファイルを作り、既存のパックと同じ形で `window.prReviewPacks` に追加する。
-2. `pr-review.html` に `<script src="./checks/ファイル名.js" defer></script>` を追加する。
-3. 必要なら `pr-review-config.js` の `changeTypes` に、`pack` を付けた変更の種類を追加する。1つの変更の種類で選ばれる観点は3つまでにする。
+2. `pr-review-config.js` の `expectedPacks` にIDを追加し、`pr-review.html` に `<script src="./checks/ファイル名.js" defer></script>` を追加する。
+3. 必要なら `pr-review-config.js` の `changeTypes` に、`pack` を付けた変更の種類を追加する。共通の変更種別は技術非依存の `checks` / `designChecks` を持ち、技術固有の補足は `technologyChecks` に分離する。共通の観点は3つを目安にし、技術固有の補足を含めて8件を超える場合は画面の警告で絞る。
 4. `node english/validate-pr-review-config.js` と `node --test english/tests/pr-review.test.mjs` を実行する。
