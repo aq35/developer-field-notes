@@ -38,7 +38,8 @@ async function open(hash = '') {
     check: id => tab.locator(`input[type=checkbox][data-check="${id}"]`),
     type: label => tab.getByLabel(label, { exact: true }),
     hash: () => tab.evaluate(() => location.hash),
-    pack: id => tab.locator(`input[type=checkbox][data-pack="${id}"]`)
+    pack: id => tab.locator(`input[type=checkbox][data-pack="${id}"]`),
+    domain: id => tab.locator(`input[type=checkbox][data-domain="${id}"]`)
   };
 }
 
@@ -427,4 +428,124 @@ test('messaging and observability can be combined without losing common checks',
   await ui.pack('aws-messaging').uncheck();
   assert.equal(await ui.check('aws-msg-dlq').count(), 0);
   assert.equal(await ui.check('aws-obs-causality').isChecked(), true);
+});
+
+test('domains filter pack discovery without changing the review prompt or common checks', async () => {
+  const ui = await open('#packs=go,aws-database&types=aws-db-connections&add=go-context');
+  const original = await ui.prompt();
+  await ui.domain('infrastructure').check();
+  assert.equal(await ui.pack('aws-networking').count(), 1);
+  assert.equal(await ui.pack('aws-database').count(), 1);
+  assert.equal(await ui.pack('gorm').count(), 0);
+  assert.equal(await ui.tab.locator('#outside-packs').locator('[data-pack=go]').count(), 1);
+  assert.equal(await ui.check('go-context').isChecked(), true);
+  assert.equal(await ui.check('why').isChecked(), true);
+  assert.equal(await ui.prompt(), original);
+  await ui.domain('database').check();
+  assert.equal(await ui.pack('aws-database').count(), 1);
+  assert.equal(await ui.pack('gorm').count(), 1);
+  assert.equal(await ui.prompt(), original);
+  const restored = await open(await ui.hash());
+  assert.equal(await restored.domain('infrastructure').isChecked(), true);
+  assert.equal(await restored.domain('database').isChecked(), true);
+  assert.equal(await restored.prompt(), original);
+  await ui.tab.getByRole('button', {name:'全領域を表示'}).click();
+  assert.equal(await ui.tab.locator('#outside-packs').count(), 0);
+  assert.equal(await ui.pack('go').count(), 1);
+  assert.equal(await ui.prompt(), original);
+});
+
+test('disabling outside packs is explicit and preserves goal-required packs and manual selections', async () => {
+  const ui = await open('#goal=research&packs=go,aws-database&domains=infrastructure&add=go-context');
+  assert.equal(await ui.tab.locator('#outside-packs').locator('[data-pack=research]').count(), 1);
+  assert.equal(await ui.pack('research').isDisabled(), true);
+  assert.equal(await ui.check('go-context').isChecked(), true);
+  await ui.tab.getByRole('button', {name:'対象外の任意パックを解除'}).click();
+  assert.equal(await ui.pack('go').count(), 0);
+  assert.equal(await ui.check('go-context').count(), 0);
+  assert.equal(await ui.pack('research').isChecked(), true);
+  assert.equal(await ui.pack('aws-database').isChecked(), true);
+  assert.equal(await ui.tab.getByRole('button', {name:'対象外の任意パックを解除'}).isDisabled(), true);
+  await ui.domain('backend').check();
+  await ui.pack('go').check();
+  assert.equal(await ui.check('go-context').isChecked(), true);
+});
+
+test('legacy and invalid domain URLs preserve existing scope', async () => {
+  const legacy = await open('#packs=aws-database&types=aws-db-connections');
+  const invalid = await open('#packs=aws-database&types=aws-db-connections&domains=unknown,constructor');
+  assert.equal(await invalid.prompt(), await legacy.prompt());
+  assert.equal(await invalid.tab.locator('[data-domain]:checked').count(), 0);
+  assert.equal(await invalid.pack('aws-networking').count(), 1);
+  assert.equal(await invalid.pack('aws-database').isChecked(), true);
+});
+
+test('frontend and edge filters disclose dedicated pack gaps and never duplicate shared packs', async () => {
+  const ui = await open('#packs=&domains=frontend,edge,distributed');
+  assert.equal(await ui.pack('graphql').count(), 1);
+  assert.equal(await ui.pack('distributed').count(), 1);
+  assert.equal(await ui.pack('aws-messaging').count(), 1);
+  assert.match(await ui.tab.locator('[data-domain=frontend]').locator('xpath=..').textContent(), /専用パックは今後追加/);
+  assert.match(await ui.tab.locator('[data-domain=edge]').locator('xpath=..').textContent(), /専用パックは今後追加/);
+  assert.equal(await ui.count(), 5);
+});
+
+test('graph explorer navigates from an inactive check to its pack, domains and source without changing review scope', async () => {
+  const ui = await open('#packs=&domains=frontend');
+  const original = await ui.prompt();
+  const hash = await ui.hash();
+  const explorer = ui.tab.locator('#graph-explorer');
+  await explorer.locator('summary').click();
+  await ui.tab.locator('#graph-search').fill('aws-db-proxy');
+  await explorer.locator('#graph-results [data-graph-node="check:aws-db-proxy"]').click();
+  const current = explorer.locator('#graph-current');
+  assert.match(await current.locator('#graph-current-title').textContent(), /RDS Proxy/);
+  assert.ok(await current.locator('[data-graph-node="change:aws-db-connections"]').count());
+  const source = current.locator('button[data-graph-node^="source:"]').first();
+  await source.click();
+  assert.equal(await current.getByRole('link',{name:'公式資料を開く'}).count(), 1);
+  assert.ok(await current.locator('[data-graph-node="check:aws-db-proxy"]').count());
+  await current.getByRole('button',{name:'探索を1つ戻る'}).click();
+  await current.locator('[data-graph-node="pack:aws-database"]').click();
+  assert.equal(await current.locator('[data-graph-node="domain:infrastructure"]').count(), 1);
+  assert.equal(await current.locator('[data-graph-node="domain:database"]').count(), 1);
+  assert.equal(await ui.check('aws-db-proxy').count(), 0);
+  assert.equal(await ui.prompt(), original);
+  assert.equal(await ui.hash(), hash);
+  assert.deepEqual(ui.errors, []);
+});
+
+test('missing relationship script fails closed rather than mounting an incomplete page', async () => {
+  const tab = await newTab();
+  await tab.route('**/review-graph.js', route => route.abort());
+  await tab.goto(page);
+  await tab.locator('#load-error').waitFor({state:'visible'});
+  assert.match(await tab.locator('#load-error').textContent(), /関係を読み込めません/);
+  assert.equal(await tab.locator('#app').count(), 0);
+  await tab.close();
+});
+
+test('learning case exploration exposes assumptions, competing hypotheses, mitigation and verification without changing the prompt', async () => {
+  const ui = await open('#packs=&domains=frontend');
+  const original = await ui.prompt();
+  const hash = await ui.hash();
+  const explorer = ui.tab.locator('#graph-explorer');
+  await explorer.locator('summary').click();
+  await explorer.getByRole('button', {name:'障害事例を探す'}).click();
+  await explorer.locator('#graph-results [data-graph-node="case:proxy-connections"]').click();
+  const current = explorer.locator('#graph-current');
+  assert.match(await current.locator('#graph-evidence-status').textContent(), /仮想事例・未検証/);
+  assert.match(await current.textContent(), /前提条件/);
+  await current.locator('[data-graph-node="cause:proxy-connections"]').click();
+  assert.match(await current.textContent(), /未特定/);
+  await current.locator('[data-graph-node="mitigation:proxy-connections"]').click();
+  await current.locator('[data-graph-node="verification:proxy-connections"]').click();
+  assert.match(await current.textContent(), /期待する結果・判定基準（未実測）/);
+  assert.match(await current.textContent(), /反証・検出能力の確認/);
+  await current.getByRole('button', {name:'元の障害事例'}).click();
+  await current.locator('[data-graph-node="principle:evidence-scope"]').click();
+  assert.ok(await current.locator('[data-graph-node="check:aws-obs-causality"]').count());
+  assert.equal(await ui.prompt(), original);
+  assert.equal(await ui.hash(), hash);
+  assert.deepEqual(ui.errors, []);
 });

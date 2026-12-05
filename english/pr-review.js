@@ -23,26 +23,32 @@ function loadReviewTool() {
     showLoadError('レビュー観点の一部を読み込めませんでした。再読み込みしてください。');
     return;
   }
-  mountReviewTool(window.prReviewConfig, window.prReviewPacks);
+  let graph;
+  try {
+    graph = window.createReviewGraph(window.prReviewConfig, window.prReviewPacks);
+  } catch (error) {
+    console.error('Review graph initialization failed', error);
+    showLoadError('レビュー観点の関係を読み込めませんでした。再読み込みしてください。');
+    return;
+  }
+  mountReviewTool(window.prReviewConfig, window.prReviewPacks, graph);
 }
 
-function mountReviewTool(config, packs) {
+function mountReviewTool(config, packs, graph) {
   const { computed, createApp, ref, watch } = Vue;
   const { review, prompt: wording } = config;
-  const allChecks = packs.flatMap(pack => pack.groups.flatMap(group => group.checks));
-  const packOf = new Map(packs.flatMap(pack => pack.groups.flatMap(group => group.checks.map(check => [check.id, pack.id]))));
+  const allChecks = graph.allChecks;
   const optionalPacks = packs.filter(pack => !pack.alwaysOn);
   const packIds = new Set(optionalPacks.map(pack => pack.id));
-  const packLayers = Object.entries(review.layers)
-    .map(([id, label]) => ({ id, label, packs: optionalPacks.filter(pack => pack.layer === id) }))
-    .filter(layer => layer.packs.length);
+  const domainIds = new Set(Object.keys(review.domains));
+  const domains = Object.entries(review.domains).map(([id, domain]) => ({ id, ...domain }));
   const checkIds = new Set(allChecks.map(check => check.id));
   const typeIds = new Set(review.changeTypes.map(type => type.id));
 
   // Only selections go in the URL; PR links and free text stay on this page.
   function readSharedState() {
     const params = new URLSearchParams(location.hash.slice(1));
-    const list = (name, allowed) => (params.get(name) || '').split(',').filter(id => allowed.has(id));
+    const list = (name, allowed) => [...new Set((params.get(name) || '').split(',').filter(id => allowed.has(id)))];
     const pick = (name, options, fallback) => Object.hasOwn(options, params.get(name) ?? '') ? params.get(name) : fallback;
     return {
       goal: pick('goal', review.goals, review.defaultGoal),
@@ -50,6 +56,7 @@ function mountReviewTool(config, packs) {
       depth: pick('depth', review.depths, review.defaultDepth),
       language: pick('lang', wording.languages, wording.defaultLanguage),
       changeTypes: list('types', typeIds),
+      domains: list('domains', domainIds),
       packs: params.has('packs') ? list('packs', packIds) : null,
       added: list('add', checkIds),
       removed: list('remove', checkIds),
@@ -66,6 +73,8 @@ function mountReviewTool(config, packs) {
       const depth = ref(shared.depth);
       const language = ref(shared.language);
       const changeTypes = ref(shared.changeTypes);
+      // Navigation only: filtering must never change the review scope or silently drop checks.
+      const selectedDomains = ref(shared.domains);
       // Optional check packs; a goal can require some, such as research for investigations.
       const enabledPacks = ref(shared.packs ?? optionalPacks.filter(pack => pack.defaultEnabled).map(pack => pack.id));
       const requiredPacks = computed(() => review.goals[goal.value].packs || []);
@@ -75,6 +84,53 @@ function mountReviewTool(config, packs) {
       }
       enableGoalPacks();
       watch(goal, enableGoalPacks);
+
+      function matchesDomains(pack) {
+        return selectedDomains.value.length === 0 ||
+          graph.domainsForPack(pack.id).some(domain => selectedDomains.value.includes(domain.id));
+      }
+      const packLayers = computed(() => Object.entries(review.layers)
+        .map(([id, label]) => ({ id, label, packs: optionalPacks.filter(pack => pack.layer === id && matchesDomains(pack)) }))
+        .filter(layer => layer.packs.length));
+      // Active packs outside the filter stay visible and editable in a separate list.
+      const outsidePacks = computed(() => optionalPacks.filter(pack =>
+        enabledPacks.value.includes(pack.id) && !matchesDomains(pack)));
+      const enabledPackCount = computed(() => optionalPacks.filter(pack => enabledPacks.value.includes(pack.id)).length);
+      const matchingPackCount = computed(() => optionalPacks.filter(matchesDomains).length);
+      function showAllDomains() { selectedDomains.value = []; }
+      function disableOutsidePacks() {
+        const outside = new Set(outsidePacks.value.filter(pack => !isRequiredPack(pack.id)).map(pack => pack.id));
+        enabledPacks.value = enabledPacks.value.filter(id => !outside.has(id));
+      }
+      const canDisableOutside = computed(() => outsidePacks.value.some(pack => !isRequiredPack(pack.id)));
+      function domainLabels(pack) {
+        return graph.domainsForPack(pack.id).map(domain => domain.label).join(' / ');
+      }
+      // The explorer is a read-only view; it never changes review settings.
+      const graphQuery = ref('');
+      const learningCases = graph.search('障害事例');
+      const learningPrinciples = graph.search('設計原則').filter(node => node.kind === 'principle');
+      const graphCurrentKey = ref('');
+      const graphHistory = ref([]);
+      const graphMatches = computed(() => graph.search(graphQuery.value));
+      const graphResults = computed(() => graphMatches.value.slice(0, 20));
+      const graphCurrent = computed(() => graph.node(graphCurrentKey.value));
+      const graphRelations = computed(() => {
+        const groups = new Map();
+        for (const edge of graph.neighbors(graphCurrentKey.value)) {
+          if (!groups.has(edge.label)) groups.set(edge.label, []);
+          groups.get(edge.label).push(edge.node);
+        }
+        return [...groups].map(([label, nodes]) => ({ label, nodes }));
+      });
+      function openGraphNode(k) {
+        if (!graph.node(k) || k === graphCurrentKey.value) return;
+        graphHistory.value.push(graphCurrentKey.value);
+        graphCurrentKey.value = k;
+      }
+      function backGraphNode() {
+        if (graphHistory.value.length) graphCurrentKey.value = graphHistory.value.pop();
+      }
       const conventions = ref('');
       // Manual choices are kept apart from the automatic ones, so changing the goal,
       // stage or change types never discards them.
@@ -96,7 +152,7 @@ function mountReviewTool(config, packs) {
       }
 
       function isAvailable(check) {
-        return isPackEnabled(packOf.get(check.id)) && (!check.requiresDiff || !isDesign.value || Boolean(check.designText));
+        return isPackEnabled(graph.packForCheck(check.id).id) && (!check.requiresDiff || !isDesign.value || Boolean(check.designText));
       }
 
       const groups = computed(() => packs.filter(pack => isPackEnabled(pack.id)).flatMap(pack => pack.groups));
@@ -112,8 +168,7 @@ function mountReviewTool(config, packs) {
       }
 
       function typeChecks(type) {
-        const common = isDesign.value && type.designChecks ? type.designChecks : type.checks;
-        return [...common, ...(type.technologyChecks || [])];
+        return graph.recommendationsForChange(type.id, isDesign.value);
       }
 
       const automatic = computed(() => {
@@ -177,6 +232,7 @@ function mountReviewTool(config, packs) {
 
       const shareHash = computed(() => {
         const params = new URLSearchParams({ goal: goal.value, stage: stage.value, depth: depth.value, lang: language.value, packs: enabledPacks.value.join(',') });
+        if (selectedDomains.value.length) params.set('domains', selectedDomains.value.join(','));
         if (changeTypes.value.length) params.set('types', changeTypes.value.join(','));
         if (added.value.length) params.set('add', added.value.join(','));
         if (removed.value.length) params.set('remove', removed.value.join(','));
@@ -235,6 +291,10 @@ function mountReviewTool(config, packs) {
 
       return {
         version: config.version, review, wording, groups, packLayers, enabledPacks, isRequiredPack, visibleTypes, conventions, goal, stage, depth, language, changeTypes,
+        domains, selectedDomains, outsidePacks, enabledPackCount, matchingPackCount, showAllDomains, disableOutsidePacks, canDisableOutside, domainLabels,
+        graphQuery, graphResults, graphMatches, graphCurrent, graphRelations, graphHistory, openGraphNode, backGraphNode,
+        learningCases, learningPrinciples,
+        graphSize: graph.size, graphEdgeCount: graph.edgeCount,
         url, designUrl, context, previousFindings, output, status, notice, prompt, maxChecks, maxFindings,
         isAvailable, isSelected, isAutomatic, hintFor, toggle, selectedChecks, availableCount, activeChecks, tooMany,
         resetToRecommended, clearSelection, copyShareUrl, copyPrompt

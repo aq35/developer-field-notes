@@ -925,6 +925,102 @@ window.prReviewConfig = {
       "architecture": "アーキテクチャ",
       "technology": "技術",
       "domain": "業務ドメイン"
+    },
+    "domains": {
+      "infrastructure": {
+        "label": "Infrastructure",
+        "description": "クラウド・ネットワーク・実行環境・CI/CD・運用"
+      },
+      "backend": {
+        "label": "Backend",
+        "description": "API・業務処理・言語・永続化・サービス間通信"
+      },
+      "database": {
+        "label": "Database",
+        "description": "データ設計・SQL・接続・整合性・復旧"
+      },
+      "frontend": {
+        "label": "Frontend",
+        "description": "クライアント・API契約（React等の専用パックは今後追加）"
+      },
+      "distributed": {
+        "label": "Distributed Systems",
+        "description": "非同期・整合性・障害・サービス間連携"
+      },
+      "security": {
+        "label": "Security",
+        "description": "認証・認可・通信制御・鍵・監査"
+      },
+      "edge": {
+        "label": "Edge / Robotics",
+        "description": "デバイスとクラウドの境界（物理制御・安全の専用パックは今後追加）"
+      },
+      "research": {
+        "label": "Research & Verification",
+        "description": "技術調査・実験・性能測定・検証"
+      }
+    },
+    "packDomains": {
+      "distributed": [
+        "backend",
+        "distributed",
+        "edge"
+      ],
+      "research": [
+        "research"
+      ],
+      "go": [
+        "backend"
+      ],
+      "gorm": [
+        "backend",
+        "database"
+      ],
+      "mysql": [
+        "backend",
+        "database"
+      ],
+      "graphql": [
+        "backend",
+        "frontend"
+      ],
+      "aws": [
+        "infrastructure"
+      ],
+      "aws-networking": [
+        "infrastructure",
+        "security",
+        "edge"
+      ],
+      "aws-security": [
+        "infrastructure",
+        "backend",
+        "security"
+      ],
+      "aws-database": [
+        "infrastructure",
+        "backend",
+        "database",
+        "distributed"
+      ],
+      "aws-compute": [
+        "infrastructure",
+        "backend"
+      ],
+      "aws-messaging": [
+        "infrastructure",
+        "backend",
+        "distributed",
+        "edge"
+      ],
+      "aws-observability": [
+        "infrastructure",
+        "backend",
+        "distributed",
+        "security",
+        "research",
+        "edge"
+      ]
     }
   },
   "expectedPacks": [
@@ -942,5 +1038,264 @@ window.prReviewConfig = {
     "aws-compute",
     "aws-messaging",
     "aws-observability"
-  ]
+  ],
+  "knowledge": {
+    "principles": [
+      {
+        "id": "explicit-state",
+        "label": "未設定・明示値・状態を区別する",
+        "description": "未設定、ゼロ値、失敗、結果不明を同じ値で表現しない。どの層が値や状態を決めるかを明確にする。",
+        "checks": [
+          "gorm-defaults",
+          "state-transitions",
+          "dist-source-of-truth"
+        ]
+      },
+      {
+        "id": "durable-effects",
+        "label": "外部副作用と永続化の境界を守る",
+        "description": "独立したシステム間の書き込みを一つの原子操作とみなさない。副作用の前後の停止と再処理を設計する。",
+        "checks": [
+          "db-atomicity",
+          "dist-durability",
+          "dist-unknown-outcome",
+          "retries"
+        ]
+      },
+      {
+        "id": "bounded-demand",
+        "label": "需要・容量・待ち時間を分ける",
+        "description": "並列数、接続数、実際の処理量と処理能力を区別し、下流の容量を超えないよう制御する。",
+        "checks": [
+          "scale-growth",
+          "resource-lifecycle",
+          "aws-db-pool",
+          "aws-msg-backlog"
+        ]
+      },
+      {
+        "id": "trust-boundary",
+        "label": "到達性・認証・認可を独立させる",
+        "description": "通信できること、主体の正当性、対象への操作権限は別の保証。境界ごとに必要な証明を確認する。",
+        "checks": [
+          "authz",
+          "dist-isolation",
+          "aws-sec-authz",
+          "aws-sec-service-boundary"
+        ]
+      },
+      {
+        "id": "evidence-scope",
+        "label": "観測された事実と因果を区別する",
+        "description": "指標やテストが何を証明し、何を証明しないか明示する。比較条件と反証を用意する。",
+        "checks": [
+          "test-effectiveness",
+          "research-conditions",
+          "research-conclusion-scope",
+          "aws-obs-causality"
+        ]
+      },
+      {
+        "id": "recovery-invariants",
+        "label": "復旧後も業務の不変条件を守る",
+        "description": "再起動、再接続、再試行でサービスが動くだけでは不十分。業務状態の整合性と安全な再開を確認する。",
+        "checks": [
+          "failure-modes",
+          "concurrent-invariants",
+          "dist-unknown-outcome",
+          "aws-db-failover"
+        ]
+      }
+    ],
+    "cases": [
+      {
+        "id": "gorm-default",
+        "label": "GORM：明示したfalseが意図と違う値で保存される",
+        "description": "GORMのdefaultタグとゼロ値の扱いを題材にした仮想事例。アプリがfalseを指定したつもりでも、モデル定義によってはtrueが保存される。",
+        "status": "illustrative",
+        "principles": [
+          "explicit-state",
+          "evidence-scope"
+        ],
+        "checks": [
+          "gorm-defaults",
+          "state-transitions",
+          "test-effectiveness"
+        ],
+        "assumptions": "boolフィールドにdefault:trueが設定され、未設定と明示falseを値型では区別できない構成。GORM・ドライバ・DBの版とタグは検証時に固定する。",
+        "cause": {
+          "label": "ゼロ値を未設定として扱うモデル",
+          "description": "値型boolのfalseと未設定を区別できない。GORMのリテラルdefaultの補完が意図と異なるINSERT値を作る可能性がある。DB DEFAULTとは別の処理。"
+        },
+        "mitigation": {
+          "label": "未設定と明示値を型で区別",
+          "description": "ポインタ等でnilと&falseを表現し、初期値の責任をアプリかDBに明示する。既存のモデル・生成処理にも同じ設計を適用する。"
+        },
+        "verification": {
+          "label": "未設定・false・trueの保存結果を比較",
+          "description": "同じDBスキーマ、GORM版、タグでnil/false/trueを個別にINSERTし、発行SQL・保存結果・Create直後の構造体を記録する。",
+          "expected": "明示falseがfalseとして保存され、未設定だけが合意した初期値になる。",
+          "negative": "旧モデルも同条件で実行し、テストが意図した差を検出できるか確認する。"
+        }
+      },
+      {
+        "id": "proxy-connections",
+        "label": "RDS Proxy：接続数が高止まりする",
+        "description": "高いDB接続数の原因を切り分ける仮想事例。接続数だけからピン留めやCPU負荷を断定しない。",
+        "status": "illustrative",
+        "principles": [
+          "bounded-demand",
+          "evidence-scope"
+        ],
+        "checks": [
+          "aws-db-proxy",
+          "aws-db-pool",
+          "aws-db-capacity",
+          "aws-obs-causality"
+        ],
+        "assumptions": "複数のアプリタスクがProxyを経由する。高い接続数が観測されたという仮定で、実環境の計測結果ではない。",
+        "cause": {
+          "label": "接続保持・ピン留め・負荷の競合仮説",
+          "description": "クライアントプール、Proxyのバックエンド保持、長いトランザクション、ピン留め、再接続集中が候補。どれが原因かは未特定。"
+        },
+        "mitigation": {
+          "label": "接続区間ごとに計測してから設定を選ぶ",
+          "description": "アプリ・Proxy・DBの接続を分けて集計し、セッション状態、借用待ち、CPU、待機を同時に記録。設定変更は原因と性能・正しさの比較に基づく。"
+        },
+        "verification": {
+          "label": "接続プールとセッション状態の対照実験",
+          "description": "直接接続とProxy経由、idle設定、同時実行、トランザクション・セッションSQLを一変数ずつ比較。メトリクスの定義と集計周期を固定する。",
+          "expected": "各仮説が予測する接続数・pinned・borrow latencyの差を観測し、支持・反証・未確定を分ける。",
+          "negative": "ピン留めのない対照条件でもDB接続数が保持されるか調べ、総接続数だけでは区別できないことを検証する。"
+        }
+      },
+      {
+        "id": "queue-duplicate",
+        "label": "SQS：保存成功後の停止で二重更新",
+        "description": "WorkerがDB更新を確定した直後、SQSの削除前に停止する仮想事例。",
+        "status": "illustrative",
+        "principles": [
+          "durable-effects",
+          "recovery-invariants"
+        ],
+        "checks": [
+          "aws-msg-sqs-lifecycle",
+          "aws-msg-ordering",
+          "aws-msg-outbox",
+          "dist-unknown-outcome",
+          "db-atomicity"
+        ],
+        "assumptions": "少なくとも一度の配送を考慮すべきキューと、重複時に副作用が増えるDB更新。",
+        "cause": {
+          "label": "業務確定とメッセージ削除の非原子性",
+          "description": "DB commit後・DeleteMessage前の停止で、同一業務メッセージが再配送されうる。FIFO送信重複排除だけではこの境界を守れない。"
+        },
+        "mitigation": {
+          "label": "業務IDに基づく冪等処理",
+          "description": "処理済みIDと業務更新を適切な原子境界で記録し、確定後に削除する。外部副作用には別の冪等契約や照合が必要。"
+        },
+        "verification": {
+          "label": "commit直後の停止と再配送を試験",
+          "description": "テスト環境でcommit後・削除前にWorker停止を注入し、同じ業務IDで再処理する。",
+          "expected": "業務結果は一度分だけ確定し、再受信しても重複更新されない。",
+          "negative": "冪等制御を外したテスト用実装では重複が検出されることを確かめる。"
+        }
+      },
+      {
+        "id": "cross-tenant",
+        "label": "認証済みユーザーが別テナントのデータを取得",
+        "description": "有効なJWTを持つ利用者が、別テナントのIDを指定してプロフィールを取得する仮想事例。",
+        "status": "illustrative",
+        "principles": [
+          "trust-boundary"
+        ],
+        "checks": [
+          "aws-sec-jwt",
+          "aws-sec-authz",
+          "authz",
+          "dist-isolation"
+        ],
+        "assumptions": "ユーザー認証は成功するが、対象リソースの所有者またはテナントの判定が不足するAPI。",
+        "cause": {
+          "label": "認証と対象別認可の混同",
+          "description": "JWTの正当性のみを確認し、操作・対象・テナントの許可を検証しない。"
+        },
+        "mitigation": {
+          "label": "対象・操作単位の認可を適用",
+          "description": "認証済み主体から権限を解決し、対象とテナント条件をサーバ側で検証する。一覧やバッチ等にも同じ境界を適用する。"
+        },
+        "verification": {
+          "label": "許可・拒否の対照試験",
+          "description": "合成データで本人、同一テナントの許可ユーザー、別テナント、権限不足の利用者を試す。",
+          "expected": "明示的に許可された操作だけが成功し、拒否時に対象データや副作用が漏れない。",
+          "negative": "対象別の認可を外したテスト用実装で越境アクセスの試験が失敗することを確認する。"
+        }
+      },
+      {
+        "id": "ecs-overlap",
+        "label": "ECS：デプロイ時の新旧タスク共存で下流が逼迫",
+        "description": "平常時は問題ないサービスでも、新旧タスクが重なるデプロイでDB接続の予算を超える仮想事例。",
+        "status": "illustrative",
+        "principles": [
+          "bounded-demand",
+          "evidence-scope",
+          "recovery-invariants"
+        ],
+        "checks": [
+          "aws-compute-deployment",
+          "aws-compute-service-scale",
+          "aws-db-pool",
+          "aws-db-capacity"
+        ],
+        "assumptions": "ローリングデプロイ、desired 3、maximumPercent 200%、各タスクmax open 100。単純なクライアント上限は通常300、共存600。実際の接続数ではない。",
+        "cause": {
+          "label": "平常時だけを使った容量見積り",
+          "description": "タスクの重複、Worker、移行、再接続の一時的な需要を除外している。上限が実接続数になるとは限らない。"
+        },
+        "mitigation": {
+          "label": "最大共存時と下流の容量を合わせる",
+          "description": "デプロイ方式と実タスク数の条件を確認し、Web/Worker/移行の接続予算を別々に積算する。Proxyの二つの接続区間も分ける。"
+        },
+        "verification": {
+          "label": "負荷一定でデプロイ共存条件を比較",
+          "description": "許可された試験環境で同じ負荷を保ち、平常時とデプロイ時のタスク数、接続、借用待ち、DB負荷、エラー率を比較する。",
+          "expected": "共存時の容量と性能が合意した上限・SLO内に収まり、飽和条件では制御された失敗や待機になる。",
+          "negative": "容量制限を小さくした隔離テストで、計測・アラームが下流飽和を検出できるか確認する。"
+        }
+      },
+      {
+        "id": "robot-unknown",
+        "label": "ロボット制御：応答喪失後に実行結果が不明になる",
+        "description": "物理操作の応答を受ける前に通信が途切れた仮想事例。実機の制御指示ではなく、安全な状態管理の学習用。",
+        "status": "illustrative",
+        "principles": [
+          "durable-effects",
+          "explicit-state",
+          "recovery-invariants"
+        ],
+        "checks": [
+          "dist-unknown-outcome",
+          "dist-durability",
+          "dist-source-of-truth",
+          "state-transitions",
+          "test-effectiveness"
+        ],
+        "assumptions": "実行要求の受理と物理結果の観測は別。通信断後に操作が実施されたか確定できない。",
+        "cause": {
+          "label": "タイムアウトを未実行とみなす",
+          "description": "応答喪失は操作の不成立を証明しない。無条件再試行で意図しない重複動作が起きうる。"
+        },
+        "mitigation": {
+          "label": "結果不明を明示し、安全な再開条件を設計",
+          "description": "操作の意図と結果を区別して記録し、結果不明時は競合する自動再実行を避ける。信頼できる観測や人による安全確認を再開条件にする。"
+        },
+        "verification": {
+          "label": "シミュレーションで応答喪失と再起動を試験",
+          "description": "実機を使わず、仮想ポートで応答の喪失・再起動を注入。結果不明状態と再開条件が守られるか確認する。",
+          "expected": "結果不明を成功・失敗と誤認せず、安全条件を満たすまで競合操作を開始しない。",
+          "negative": "結果不明を自動的に失敗扱いするテスト用モデルで、安全性の不変条件違反を検出する。"
+        }
+      }
+    ]
+  }
 };

@@ -6,6 +6,7 @@ on:
     paths:
       - english/pr-review.html
       - english/pr-review.js
+      - english/review-graph.js
       - english/pr-review-config.js
       - english/checks/**
       - english/validate-pr-review-config.js
@@ -15,6 +16,7 @@ on:
     paths:
       - english/pr-review.html
       - english/pr-review.js
+      - english/review-graph.js
       - english/pr-review-config.js
       - english/checks/**
       - english/validate-pr-review-config.js
@@ -35,6 +37,9 @@ jobs:
 
       - name: Validate the review configuration
         run: node english/validate-pr-review-config.js
+
+      - name: Test the relationship graph
+        run: node --test english/tests/review-graph.test.cjs
 
       - name: Install Playwright and Chromium
         run: |
@@ -71,7 +76,7 @@ jobs:
         run: |
           mkdir -p _site
           install -m 0644 english/pr-review.html _site/index.html
-          install -m 0644 english/pr-review.js english/pr-review-config.js _site/
+          install -m 0644 english/pr-review.js english/pr-review-config.js english/review-graph.js _site/
           mkdir -p _site/checks
           install -m 0644 english/checks/*.js _site/checks/
           # Show which commit the review checks came from, so evaluation results can be reproduced.
