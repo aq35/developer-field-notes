@@ -165,4 +165,7 @@ function mountReviewTool(config) {
   }).mount('#app');
 }
 
+// Settings are read once at startup, so reload when a shared URL is opened in an existing tab.
+window.addEventListener('hashchange', () => location.reload());
+
 loadReviewTool();

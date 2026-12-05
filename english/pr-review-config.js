@@ -4,11 +4,11 @@ window.prReviewConfig = {
     "withPrUrl": "Please review this backend pull request: {url}",
     "withoutPrUrl": "Please review this backend change.",
     "designUrlLabel": "Design document or ADR",
-    "contextHeading": "PR context and constraints",
+    "contextHeading": "Context from the author (reason for the change, behavior to preserve, and what is out of scope)",
     "maxFindings": 5,
     "instructions": [
-      "Apply each selected check only where relevant to the review goal and stage. Skip style-only issues and unrelated improvements.",
-      "Report up to {maxFindings} material findings, most important first. Write each finding with these items: severity (high, medium, or low); location (file and line, or the design section); the condition under which the issue occurs; its impact; and whether to address it now or in a follow-up.",
+      "Use the checks above to focus the review, and apply each one only where it is relevant to this change. Also report any other high-severity issue you find. Skip style-only issues and improvements unrelated to this change.",
+      "Report up to {maxFindings} material findings, most important first. For each finding, give: severity; location (file and line, or the design section); the condition under which the issue occurs; its impact; and whether it must be addressed before merging (before implementation, for a design review) or can be a follow-up. Use high for issues that can corrupt data, expose data or access, cause an outage, or break existing clients; medium for incorrect behavior in limited cases or a significant maintenance cost; and low for everything else.",
       "If no material issues are found, say so. State what you could not verify. If a missing requirement, constraint, or design decision blocks a conclusion, ask one focused question rather than guessing. Review only; don't edit files."
     ],
     "previousFindingsHeading": "Previous review findings",
@@ -30,29 +30,29 @@ window.prReviewConfig = {
     "goals": {
       "feature": {
         "label": "機能追加・変更",
-        "instruction": "Use the stated user or business goal and acceptance criteria. Look for gaps between the requested behavior and the proposed or implemented behavior, including relevant failure cases and effects on existing clients. Flag changes outside the stated feature scope.",
-        "recommended": [
-          "why",
-          "alignment",
-          "scope",
-          "removals",
-          "regression"
-        ]
-      },
-      "bugfix": {
-        "label": "バグ修正",
-        "instruction": "Identify the reported failure and its root cause from the PR and the stated context. Check whether the change fixes the cause rather than only the symptom, whether other code paths share the same cause, and whether a test reproduces the failure and would fail without the fix. Flag unrelated changes mixed into the fix.",
+        "instruction": "Use the stated user or business goal and acceptance criteria. Look for gaps between the requested behavior and the proposed or implemented behavior, including relevant failure cases and effects on existing clients.",
         "recommended": [
           "why",
           "alignment",
           "scope",
           "regression",
-          "test-purpose"
+          "tests-with-change"
+        ]
+      },
+      "bugfix": {
+        "label": "バグ修正",
+        "instruction": "Identify the reported failure and its root cause from the PR and the stated context. Check whether the change fixes the cause rather than only the symptom, and whether other code paths share the same cause. Check that a test reproduces the reported failure; when commits or CI results are available, confirm that the test fails without the fix, and otherwise state that this was not verified.",
+        "recommended": [
+          "why",
+          "alignment",
+          "scope",
+          "regression",
+          "tests-with-change"
         ]
       },
       "refactor": {
         "label": "リファクタリング",
-        "instruction": "Check whether the change addresses the stated maintenance problem while preserving observable behavior. Look for unintended changes to API responses, errors, or persisted data and side effects. Look for before-and-after evidence, and call out intentional behavior changes that should be reviewed separately.",
+        "instruction": "Check whether the change addresses the stated maintenance problem while preserving observable behavior. Look for unintended changes to API responses, errors, persisted data, and side effects. Look for evidence that behavior is unchanged, such as tests that pass both before and after the change, and call out intentional behavior changes that should be reviewed separately.",
         "recommended": [
           "why",
           "scope",
@@ -77,7 +77,7 @@ window.prReviewConfig = {
       "design": {
         "label": "設計レビュー（実装前）",
         "hint": "設計書・ADR、変更理由や制約をもとに判断します。",
-        "instruction": "Review the proposal using the available design document, requirements, and context. Focus on decisions and directly affected contracts. Cite the relevant design section or stated requirement. Check how the proposal can be verified without assuming a code diff or test results.",
+        "instruction": "Review the proposal using the available design document, requirements, and context. There is no code diff or test result yet, so don't assume one. Focus on decisions and directly affected contracts, and cite the relevant design section or stated requirement. Check that the design states how each acceptance criterion will be verified and at which level (unit, integration, or end-to-end), including the failure and boundary cases that matter.",
         "hasDiff": false
       },
       "implementation": {
@@ -90,7 +90,7 @@ window.prReviewConfig = {
         "label": "再レビュー（修正後）",
         "hint": "前回の指摘が解消されたかと、修正で増えた問題を確認します。",
         "hasDiff": true,
-        "instruction": "This is a follow-up review. For each previous finding listed below, check the latest changes and report it as resolved, partly resolved, or unresolved, with evidence. Then review only the code changed since the previous review for new material issues, including problems introduced by the fixes. Don't repeat findings that are already resolved."
+        "instruction": "This is a follow-up review. For each finding under \"Previous review findings\", check the latest changes and report it as resolved, partly resolved, or unresolved, with evidence; these status reports don't count toward the finding limit. If the previous findings are neither listed nor in this conversation, ask for them before reviewing. Then review the changes made since the previous review for new material issues, including problems introduced by the fixes. If you cannot tell which changes are new, say so and review the whole diff. Don't repeat findings that are already resolved."
       }
     },
     "maxRecommendedChecks": 8,
@@ -187,8 +187,8 @@ window.prReviewConfig = {
       {
         "id": "why",
         "label": "なぜ変更するのか・なぜこの方針か",
-        "text": "Check whether the change explains the problem, the applicable constraints, and why this approach fits them.",
-        "hint": "変更理由や方針の説明が十分か不安なとき"
+        "text": "Check whether the PR description or design document explains the problem being solved, the constraints that apply, and why this approach fits them. Flag a missing explanation only when it prevents judging the change.",
+        "hint": "PR全般。説明が足りないと、ほかの観点も判断しにくい"
       },
       {
         "id": "alignment",
@@ -199,13 +199,13 @@ window.prReviewConfig = {
       {
         "id": "scope",
         "label": "PRの範囲・依存する変更・分割の妥当性",
-        "text": "Check whether the proposed or implemented changes fit the stated scope. Flag unrelated work or missing dependencies. Suggest a split only if the parts can be reviewed and delivered safely on their own.",
+        "text": "Check whether the proposed or implemented changes fit the stated scope. Flag unrelated work, and changes this one depends on that are missing or not yet merged, such as migrations, configuration, or changes in other repositories. Suggest a split only if the parts can be reviewed and delivered safely on their own.",
         "hint": "差分が大きい、または目的外の変更が混ざっていそうなとき"
       },
       {
         "id": "removals",
         "label": "削除の理由・必要な挙動の消失・不要物の残り",
-        "text": "Tie each material removal to the stated reason for this change. Check remaining callers, tests, and contracts before concluding that something is safe to remove. Flag behavior lost without a stated reason and material leftovers made obsolete by this change. If a prospective merge result is available, compare it with the target branch to spot changes lost during conflict resolution.",
+        "text": "Tie each material removal to the stated reason for this change. Check remaining callers, tests, and contracts before concluding that something is safe to remove. Flag behavior lost without a stated reason and material leftovers made obsolete by this change. If the result of merging into the target branch is available, compare it with the target branch to spot changes lost during conflict resolution.",
         "hint": "コード・機能・設定を削除するとき"
       },
       {
@@ -230,7 +230,7 @@ window.prReviewConfig = {
         {
           "id": "regression",
           "label": "既存機能の退行・テスト漏れ",
-          "text": "Check for regression risks and gaps in existing or planned tests, prioritizing failure and boundary cases with observable impact.",
+          "text": "Identify existing behavior this change could alter, such as other callers of changed functions, default values, and error handling, and check whether existing or planned tests cover it. Prioritize failure and boundary cases with observable impact.",
           "hint": "既存機能に手を入れるPR全般"
         },
         {
@@ -254,13 +254,13 @@ window.prReviewConfig = {
         {
           "id": "release-rollback",
           "label": "リリース順序・新旧バージョンの共存・切り戻し",
-          "text": "For changes that affect deployment, check the rollout order and compatibility while old and new application versions, GraphQL schemas, and clients coexist. Check whether the previous version can read or update data written by the new version after rollback. Flag a specific incompatible combination or a missing recovery step when it affects release safety.",
+          "text": "For changes to the database schema, API contracts, message formats, or stored data, check the rollout order and compatibility while old and new application versions, GraphQL schemas, and clients coexist. Check whether the previous version can read or update data written by the new version after rollback. Flag a specific incompatible combination or a missing recovery step when it affects release safety.",
           "hint": "DB・API・クライアントとの互換性に関わる変更のとき"
         },
         {
           "id": "observability",
           "label": "ログレベル・業務対応・出力量とコスト",
-          "text": "Check changed logging against the project's severity conventions and alert routing. Distinguish expected business outcomes or recovered retries from failures that require support or on-call action. Check whether the logs and metrics provide enough context to diagnose those failures. Look for duplicate logging across layers and high-volume logs in loops, retries, or common paths. When material, estimate added log events and ingestion volume with stated assumptions, and suggest ways to reduce noise while preserving required audit and incident evidence.",
+          "text": "Check changed logging against the project's severity conventions and alert routing; if they are not available, state the conventions you assumed. Distinguish expected business outcomes or recovered retries from failures that require support or on-call action. Check whether the logs and metrics provide enough context to diagnose those failures. Look for duplicate logging across layers and high-volume logs in loops, retries, or common paths. When material, estimate added log events and ingestion volume with stated assumptions, and suggest ways to reduce noise while preserving required audit and incident evidence.",
           "hint": "ログやメトリクスを追加・変更するとき"
         },
         {
@@ -277,8 +277,15 @@ window.prReviewConfig = {
       "heading": "Test design",
       "checks": [
         {
+          "id": "tests-with-change",
+          "label": "振る舞いの変更とテストが同じPRに入っているか",
+          "hint": "振る舞いを追加・変更するPR全般",
+          "requiresDiff": true,
+          "text": "Check that each behavior this PR adds or changes is covered by tests in the same PR. If tests are deferred to another PR, check that this PR states why and by when they will be added, and report a deferral without a reason. A large feature delivered in steps behind a feature flag may test each step separately, but each step should include tests for what it delivers."
+        },
+        {
           "id": "testability",
-          "label": "業務ルールをテストしやすい実装か",
+          "label": "業務ルールをテストしやすい設計・実装か",
           "text": "Check whether the changed behavior can be exercised through a stable entry point with controlled inputs and observable outputs or state changes. Where a database, network, or global dependency makes an important case difficult to test, suggest the smallest useful boundary. Preserve integration coverage where the dependency's actual behavior matters.",
           "hint": "業務ルールを足したのにテストが書きにくそうなとき"
         },
@@ -311,7 +318,7 @@ window.prReviewConfig = {
         {
           "id": "go-concurrency",
           "label": "goroutine・共有状態・後片付け",
-          "text": "If the change introduces concurrency, check goroutine lifetime, synchronization of shared state, and cleanup on error or cancellation.",
+          "text": "If the change starts goroutines, check that each one ends on success, error, and cancellation without leaking, that shared state is synchronized, and that errors from goroutines reach the caller.",
           "hint": "goroutineやチャネルを追加したとき",
           "requiresDiff": true
         }
@@ -323,7 +330,7 @@ window.prReviewConfig = {
         {
           "id": "gorm-writes",
           "label": "検索・更新条件、ゼロ値、更新対象",
-          "text": "Check the generated SQL and intended row scope for changed queries and writes. Verify how the selected update method treats zero values and omitted fields.",
+          "text": "For changed GORM queries and writes, work out the SQL they generate and the rows they affect. Check how the update method treats zero values and omitted fields (for example, Updates with a struct skips zero values, while Save writes every field), and that conditions built from optional inputs cannot widen the query to unintended rows.",
           "hint": "GORMで更新・削除・検索条件を変えたとき",
           "requiresDiff": true
         },
@@ -349,7 +356,7 @@ window.prReviewConfig = {
         {
           "id": "mysql-query-count",
           "label": "GoからのSQL実行回数・一括取得／更新",
-          "text": "Check how many SQL statements the changed Go path executes per request or job and how the count scales with input size. Look for queries in loops, repeated lookups, or per-row writes that could be removed or batched. If there is a material opportunity, suggest one concrete alternative and compare the before and after query counts for a representative input using SQL logs, traces, or clearly labeled estimates. Check that it preserves behavior, transaction boundaries, and failure handling without excessive data loading or lock duration.",
+          "text": "Check how many SQL statements the changed Go path executes per request or job and how the count scales with input size. Look for queries in loops, repeated lookups, or per-row writes that could be removed or batched. If there is a material opportunity, suggest one concrete alternative and compare the before and after query counts for a representative input using SQL logs, traces, or clearly labeled estimates. Check that the alternative preserves behavior, transaction boundaries, and failure handling without excessive data loading or lock duration.",
           "hint": "ループ内のクエリや件数に比例する処理があるとき",
           "requiresDiff": true
         },
@@ -370,7 +377,7 @@ window.prReviewConfig = {
           "id": "mysql-migration-unit",
           "label": "マイグレーションの単位が機能・変更目的と対応しているか",
           "text": "Check that each schema migration corresponds to one feature or change purpose in this PR, so it can be applied and rolled back with the code that uses it. Flag migrations that bundle unrelated tables or purposes, and schema changes this PR's code does not use. Don't ask for a split when changes must be applied together or when one feature is intentionally spread across releases.",
-          "hint": "1つのPRに複数のマイグレーションがあるとき"
+          "hint": "マイグレーションを追加したとき（特に複数あるとき）"
         },
         {
           "id": "mysql-backfill",
@@ -386,7 +393,7 @@ window.prReviewConfig = {
         {
           "id": "graphql-schema",
           "label": "スキーマ互換性・null・必須引数",
-          "text": "Check schema compatibility for existing clients, especially field removals or renames, nullability changes, and new required arguments.",
+          "text": "Check that schema changes keep existing client operations valid. Look for removed or renamed fields, output fields changed from non-null to nullable, input fields or arguments that become required, and new enum values that clients may not handle. Suggest deprecating a field before removing it when clients may still use it.",
           "hint": "GraphQLのフィールド・引数・型を変えたとき"
         },
         {
