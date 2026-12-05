@@ -177,7 +177,7 @@ test('project conventions go into the prompt ahead of the checks', async () => {
   await ui.tab.locator('#conventions').fill('AGENTS.md');
   const prompt = await ui.prompt();
   assert.ok(prompt.indexOf('Project conventions and documents') < prompt.indexOf('Design and PR scope:'));
-  assert.match(prompt, /where they conflict with the general checks below, follow them\):\nAGENTS\.md/);
+  assert.match(prompt, /respect approved decisions, but report concrete contradictions[^\n]*\):\nAGENTS\.md/);
 });
 
 test('checks with explanations show why and how to check them', async () => {
@@ -185,4 +185,53 @@ test('checks with explanations show why and how to check them', async () => {
   const details = ui.check('dist-ordering').locator('xpath=ancestor::div[1]').locator('details.more');
   await details.locator('summary').click();
   assert.match(await details.textContent(), /古いバージョンのイベントは捨てる/);
+});
+
+test('common DB and resource checks remain when every technology pack is off', async () => {
+  const ui = await open('#packs=&types=schema,writes,reads,resources');
+  for (const id of ['db-migration', 'db-atomicity', 'db-read-cost', 'resource-lifecycle']) {
+    assert.equal(await ui.check(id).isChecked(), true);
+  }
+  assert.equal(await ui.check('gorm-tx').count(), 0);
+  assert.equal(await ui.type('GraphQLのスキーマ・resolver').count(), 0);
+  await ui.tab.locator('#review-stage').selectOption('design');
+  assert.equal(await ui.check('db-migration').isChecked(), true);
+  assert.equal(await ui.check('db-atomicity').isChecked(), true);
+});
+
+test('research pack is required and shared settings reproduce the same prompt', async () => {
+  const ui = await open('#goal=research&packs=');
+  assert.equal(await ui.pack('research').isChecked(), true);
+  assert.equal(await ui.pack('research').isDisabled(), true);
+  const restored = await open(await ui.hash());
+  assert.equal(await restored.prompt(), await ui.prompt());
+  await ui.tab.locator('#review-goal').selectOption('feature');
+  assert.equal(await ui.pack('research').isDisabled(), false);
+});
+
+test('missing a pack prevents a misleading partial review tool', async () => {
+  const tab = await browser.newPage();
+  await tab.addInitScript(() => {
+    const packs = [];
+    packs.push = function(pack) {
+      return pack.id === 'distributed' ? this.length : Array.prototype.push.call(this, pack);
+    };
+    window.prReviewPacks = packs;
+  });
+  await tab.goto(page);
+  await tab.locator('#load-error').waitFor({ state: 'visible' });
+  assert.match(await tab.locator('#load-error').textContent(), /一部を読み込めません/);
+  assert.equal(await tab.locator('#output').isVisible(), false);
+  await tab.close();
+});
+
+test('physical safety and material financial loss are high severity at every review depth', async () => {
+  const ui = await open('#depth=quick&packs=');
+  for (const depth of ['quick', 'standard', 'deep']) {
+    await ui.tab.locator('#review-depth').selectOption(depth);
+    const prompt = await ui.prompt();
+    assert.match(prompt, /physical harm/);
+    assert.match(prompt, /material financial loss/);
+    assert.match(prompt, /report every high-severity finding even if that exceeds the limit/);
+  }
 });
