@@ -186,6 +186,10 @@
                       <dt>確かめ方</dt><dd>{{ option.how }}</dd>
                       <dt>問題のある例</dt><dd>{{ option.badExample }}</dd>
                       <dt>改善した例</dt><dd>{{ option.goodExample }}</dd>
+                      <template v-if="option.references?.length">
+                        <dt>公式資料・学習リンク</dt>
+                        <dd><ul><li v-for="source in option.references" :key="source.url"><a :href="source.url" target="_blank" rel="noopener noreferrer">{{ source.label }}</a></li></ul></dd>
+                      </template>
                     </dl>
                   </details>
                 </div>
@@ -219,6 +223,7 @@
   <script src="./checks/gorm.js" defer></script>
   <script src="./checks/mysql.js" defer></script>
   <script src="./checks/graphql.js" defer></script>
+  <script src="./checks/aws.js" defer></script>
   <script src="./pr-review.js" defer></script>
 </body>
 </html>

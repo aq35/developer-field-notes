@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 共通の原則 | どのプロジェクトにも当てはまる正しさ・安全性・保守性・調べ方 | `principles.js`、`research.js` |
 | アーキテクチャ | 構成に応じて必要になる観点 | `distributed.js` |
-| 技術 | 言語・ライブラリ・ミドルウェアごとの落とし穴 | `go.js`、`gorm.js`、`mysql.js`、`graphql.js` |
+| 技術 | 言語・ライブラリ・ミドルウェアごとの落とし穴 | `go.js`、`gorm.js`、`mysql.js`、`graphql.js`、`aws.js` |
 | 業務ドメイン | 台帳・決済・ロボット制御など、業務の性質から来る観点 | まだない |
 
 プロジェクト固有の規約（AGENTS.md・ADR・PRD）はここに写さない。ツールの「プロジェクトの規約・参照する文書」欄でパスやURLを渡し、レビュー時にAIに読ませる。二重に管理すると、どちらかが古くなる。承認済みの決定を尊重するが、具体的な矛盾・安全性の問題・要件未達は指摘する。主目的に必須のパックは、その目的の間は解除できない。
@@ -24,10 +24,11 @@
 | `how` | 具体的にどう確かめるか |
 | `badExample` | 問題のある設計・実装の例 |
 | `goodExample` | 改善した設計・実装の例 |
+| `references` | 学習用の公式資料リンク（`label`・HTTPSの`url`）。プロンプトには含めない |
 | `requiresDiff` | 差分がないと確かめられない観点なら `true`（設計レビューでは選べなくなる） |
 | `designText` | 設計レビュー用の英文。あれば `requiresDiff` でも設計レビューで選べる |
 
-`requireDetails: true` のパックでは、`why`・`how`・`badExample`・`goodExample` が必須になる。新しいパックは `true` で作る。
+`requireDetails: true` のパックでは、`why`・`how`・`badExample`・`goodExample` が必須になる。新しいパックは `true` で作る。`requireReferences: true` のパックでは全観点に学習用の参考リンクが必要。
 
 ## 実際のレビューから観点を育てる
 

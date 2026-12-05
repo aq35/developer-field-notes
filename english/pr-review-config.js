@@ -336,6 +336,80 @@ window.prReviewConfig = {
           "test-effectiveness",
           "test-purpose"
         ]
+      },
+      {
+        "id": "aws-architecture",
+        "pack": "aws",
+        "label": "AWS：サービス選定・構成変更",
+        "checks": [
+          "aws-choice",
+          "aws-availability",
+          "aws-cost"
+        ]
+      },
+      {
+        "id": "aws-identity",
+        "pack": "aws",
+        "label": "AWS：IAM・資格情報・CI権限",
+        "checks": [
+          "aws-iam",
+          "aws-secrets"
+        ]
+      },
+      {
+        "id": "aws-network",
+        "pack": "aws",
+        "label": "AWS：VPC・入口・CloudFront",
+        "checks": [
+          "aws-network",
+          "aws-edge"
+        ]
+      },
+      {
+        "id": "aws-scale",
+        "pack": "aws",
+        "label": "AWS：ECS・スケール・DB接続",
+        "checks": [
+          "aws-capacity",
+          "aws-db-connections",
+          "aws-availability"
+        ]
+      },
+      {
+        "id": "aws-recovery",
+        "pack": "aws",
+        "label": "AWS：DB・バックアップ・復元",
+        "checks": [
+          "aws-recovery",
+          "aws-db-connections"
+        ]
+      },
+      {
+        "id": "aws-delivery",
+        "pack": "aws",
+        "label": "AWS：CI/CD・ECSデプロイ",
+        "checks": [
+          "aws-delivery",
+          "aws-iam"
+        ]
+      },
+      {
+        "id": "aws-operations",
+        "pack": "aws",
+        "label": "AWS：監視・コスト・運用",
+        "checks": [
+          "aws-observability",
+          "aws-cost"
+        ]
+      },
+      {
+        "id": "aws-cdk",
+        "pack": "aws",
+        "label": "AWS：CDK・CloudFormation変更",
+        "checks": [
+          "aws-cdk-change",
+          "aws-cdk-evidence"
+        ]
       }
     ],
     "defaultDepth": "standard",
@@ -373,6 +447,7 @@ window.prReviewConfig = {
     "go",
     "gorm",
     "mysql",
-    "graphql"
+    "graphql",
+    "aws"
   ]
 };

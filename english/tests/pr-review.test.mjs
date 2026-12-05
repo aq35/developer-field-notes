@@ -235,3 +235,40 @@ test('physical safety and material financial loss are high severity at every rev
     assert.match(prompt, /report every high-severity finding even if that exceeds the limit/);
   }
 });
+
+test('AWS pack is opt-in and exposes relevant design and implementation checks', async () => {
+  const ui = await open('#packs=&stage=design');
+  assert.equal(await ui.pack('aws').isChecked(), false);
+  assert.equal(await ui.check('aws-choice').count(), 0);
+  await ui.pack('aws').check();
+  await ui.type('AWS：サービス選定・構成変更').check();
+  for (const id of ['aws-choice', 'aws-availability', 'aws-cost']) assert.equal(await ui.check(id).isChecked(), true);
+  assert.match(await ui.prompt(), /AWS architecture and security/);
+  await ui.tab.locator('#review-stage').selectOption('implementation');
+  assert.equal(await ui.check('aws-choice').isChecked(), true);
+  const restored = await open(await ui.hash());
+  assert.equal(await restored.prompt(), await ui.prompt());
+  await ui.pack('aws').uncheck();
+  assert.doesNotMatch(await ui.prompt(), /AWS architecture and security/);
+});
+
+test('AWS evidence and CDK review do not treat synthesis as deployment verification', async () => {
+  const ui = await open('#packs=aws&types=aws-cdk');
+  assert.equal(await ui.check('aws-cdk-change').isChecked(), true);
+  assert.equal(await ui.check('aws-cdk-evidence').isChecked(), true);
+  assert.match(await ui.prompt(), /Do not equate successful synthesis with safe deployment/);
+  const details = ui.check('aws-cdk-change').locator('xpath=ancestor::div[1]').locator('details.more');
+  await details.locator('summary').click();
+  assert.match(await details.textContent(), /論理ID/);
+  const link = details.getByRole('link', {name:'CDKベストプラクティス'});
+  assert.equal(await link.getAttribute('href'), 'https://docs.aws.amazon.com/cdk/v2/guide/best-practices.html');
+  assert.doesNotMatch(await ui.prompt(), /公式資料・学習リンク/);
+});
+
+test('AWS connection review distinguishes client, backend and pinning evidence', async () => {
+  const ui = await open('#packs=aws&types=aws-scale');
+  assert.equal(await ui.check('aws-db-connections').isChecked(), true);
+  assert.match(await ui.prompt(), /proxy client connections and proxy backend connections/);
+  assert.match(await ui.prompt(), /do not infer active work or pinning from total connections alone/);
+  assert.equal(await ui.count(), 8);
+});
