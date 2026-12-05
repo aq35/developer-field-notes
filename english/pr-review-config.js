@@ -755,6 +755,148 @@ window.prReviewConfig = {
           "aws-compute-cost",
           "aws-compute-selection"
         ]
+      },
+      {
+        "id": "aws-msg-selection",
+        "pack": "aws-messaging",
+        "label": "AWS Messaging：サービス選定・イベント設計",
+        "checks": [
+          "aws-msg-selection",
+          "aws-msg-outbox"
+        ]
+      },
+      {
+        "id": "aws-msg-sqs",
+        "pack": "aws-messaging",
+        "label": "AWS Messaging：SQS・Worker・削除",
+        "checks": [
+          "aws-msg-sqs-lifecycle",
+          "aws-msg-ordering",
+          "aws-msg-backlog"
+        ]
+      },
+      {
+        "id": "aws-msg-ordering",
+        "pack": "aws-messaging",
+        "label": "AWS Messaging：FIFO・順序・冪等性",
+        "checks": [
+          "aws-msg-ordering",
+          "aws-msg-sqs-lifecycle",
+          "aws-msg-outbox"
+        ]
+      },
+      {
+        "id": "aws-msg-backlog",
+        "pack": "aws-messaging",
+        "label": "AWS Messaging：滞留・スケール・再処理",
+        "checks": [
+          "aws-msg-backlog",
+          "aws-msg-dlq",
+          "aws-msg-sqs-lifecycle"
+        ]
+      },
+      {
+        "id": "aws-msg-dlq",
+        "pack": "aws-messaging",
+        "label": "AWS Messaging：DLQ・再試行",
+        "checks": [
+          "aws-msg-dlq",
+          "aws-msg-sqs-lifecycle"
+        ]
+      },
+      {
+        "id": "aws-msg-sns",
+        "pack": "aws-messaging",
+        "label": "AWS Messaging：SNS・購読・フィルター",
+        "checks": [
+          "aws-msg-sns",
+          "aws-msg-dlq"
+        ]
+      },
+      {
+        "id": "aws-msg-eventbridge",
+        "pack": "aws-messaging",
+        "label": "AWS Messaging：EventBridge・Scheduler",
+        "checks": [
+          "aws-msg-eventbridge",
+          "aws-msg-dlq"
+        ]
+      },
+      {
+        "id": "aws-msg-outbox",
+        "pack": "aws-messaging",
+        "label": "AWS Messaging：DB更新とイベント発行",
+        "checks": [
+          "aws-msg-outbox",
+          "aws-msg-ordering"
+        ]
+      },
+      {
+        "id": "aws-obs-signals",
+        "pack": "aws-observability",
+        "label": "AWS Observability：SLI/SLO・業務監視",
+        "checks": [
+          "aws-obs-signals",
+          "aws-obs-metrics",
+          "aws-obs-alarms"
+        ]
+      },
+      {
+        "id": "aws-obs-metrics",
+        "pack": "aws-observability",
+        "label": "AWS Observability：メトリクス・Dashboard",
+        "checks": [
+          "aws-obs-metrics",
+          "aws-obs-signals"
+        ]
+      },
+      {
+        "id": "aws-obs-alarms",
+        "pack": "aws-observability",
+        "label": "AWS Observability：Alarm・通知・欠損",
+        "checks": [
+          "aws-obs-alarms",
+          "aws-obs-response"
+        ]
+      },
+      {
+        "id": "aws-obs-logs",
+        "pack": "aws-observability",
+        "label": "AWS Observability：ログ・保持・相関",
+        "checks": [
+          "aws-obs-logs",
+          "aws-obs-traces"
+        ]
+      },
+      {
+        "id": "aws-obs-traces",
+        "pack": "aws-observability",
+        "label": "AWS Observability：分散トレース・相関",
+        "checks": [
+          "aws-obs-traces",
+          "aws-obs-logs",
+          "aws-obs-metrics"
+        ]
+      },
+      {
+        "id": "aws-obs-diagnosis",
+        "pack": "aws-observability",
+        "label": "AWS Observability：性能・障害の原因調査",
+        "checks": [
+          "aws-obs-causality",
+          "aws-obs-metrics",
+          "aws-obs-traces"
+        ]
+      },
+      {
+        "id": "aws-obs-response",
+        "pack": "aws-observability",
+        "label": "AWS Observability：Runbook・復旧",
+        "checks": [
+          "aws-obs-response",
+          "aws-obs-alarms",
+          "aws-obs-signals"
+        ]
       }
     ],
     "defaultDepth": "standard",
@@ -797,6 +939,8 @@ window.prReviewConfig = {
     "aws-networking",
     "aws-security",
     "aws-database",
-    "aws-compute"
+    "aws-compute",
+    "aws-messaging",
+    "aws-observability"
   ]
 };

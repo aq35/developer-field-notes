@@ -394,3 +394,37 @@ test('lambda concurrency and database checks can be combined without losing comm
   assert.equal(await ui.check('aws-db-proxy').count(), 0);
   assert.equal(await ui.check('aws-compute-lambda-concurrency').isChecked(), true);
 });
+
+test('messaging distinguishes visibility, ordering, and downstream backlog', async () => {
+  const ui = await open('#packs=aws-messaging&types=aws-msg-sqs&stage=design');
+  assert.equal(await ui.pack('aws-compute').isChecked(), false);
+  for (const id of ['aws-msg-sqs-lifecycle','aws-msg-ordering','aws-msg-backlog']) assert.equal(await ui.check(id).isChecked(), true);
+  assert.match(await ui.prompt(), /crash after commit but before delete/);
+  assert.match(await ui.prompt(), /Do not claim end-to-end exactly-once/);
+  await ui.tab.locator('#review-stage').selectOption('implementation');
+  const restored = await open(await ui.hash());
+  assert.equal(await restored.prompt(), await ui.prompt());
+});
+
+test('observability distinguishes missing signals and recovery evidence', async () => {
+  const ui = await open('#packs=aws-observability&types=aws-obs-alarms');
+  assert.equal(await ui.pack('aws-messaging').isChecked(), false);
+  assert.match(await ui.prompt(), /INSUFFICIENT_DATA means healthy/);
+  assert.match(await ui.prompt(), /business recovery/);
+  const details = ui.check('aws-obs-alarms').locator('xpath=ancestor::div[1]').locator('details.more');
+  await details.locator('summary').click();
+  assert.equal(await details.getByRole('link',{name:'CloudWatch Alarmの欠損データ'}).getAttribute('href'),
+    'https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarms-and-missing-data.html');
+});
+
+test('messaging and observability can be combined without losing common checks', async () => {
+  const ui = await open('#packs=aws-messaging,aws-observability&types=aws-msg-dlq,aws-obs-diagnosis');
+  assert.equal(await ui.check('aws-msg-dlq').isChecked(), true);
+  assert.equal(await ui.check('aws-obs-causality').isChecked(), true);
+  assert.equal(await ui.check('why').isChecked(), true);
+  assert.match(await ui.prompt(), /target delivery failure from consumer processing failure/);
+  assert.match(await ui.prompt(), /competing hypotheses/);
+  await ui.pack('aws-messaging').uncheck();
+  assert.equal(await ui.check('aws-msg-dlq').count(), 0);
+  assert.equal(await ui.check('aws-obs-causality').isChecked(), true);
+});
