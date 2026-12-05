@@ -1,42 +1,41 @@
 # AIにPRレビューを頼みたい
 
-**まず一文で頼む** — このPRをレビューして、既存の動作が壊れそうな箇所があれば指摘してもらえますか？
+## 初回レビューを頼む
+
+> このPRをレビューして。既存の動作が壊れそうな箇所があれば教えて。
 
 ```text
 Could you review this PR and flag anything that might break existing behavior?
 ```
 
-## PRのURLを添えて、観点まで指定する
+対象が伝わっていなければPRのURLを添える。指摘を受け取ったら、どの条件で起きるか、何に影響するかを差分やテストで確認する。判断に必要な情報が抜けていたら、その点を聞き返す。
+
+定型文を作って維持する時間も、レビューを頼むコストに含める。毎回「ファイルは編集せず、指摘には発生条件と影響を添えてほしい」と頼んでいるなら、繰り返し使える共通の指示にまとめる価値がある。
+
+## 互換性を確認してもらう
+
+> この変更で既存のクライアントとの互換性が失われないか確認してもらえますか？
 
 ```text
-Please review this pull request: PR_URL
-
-Focus on bugs, regressions, and missing tests. For each finding, include
-the file and line number, when the issue occurs, and what it affects.
-Start with the most important findings. If you find no issues, say so
-and mention anything you couldn't verify. Review only; don't edit files.
+Could you check whether this change breaks compatibility with existing clients?
 ```
 
-`PR_URL` を対象のURLに置き換える。バグ・既存機能の退行・テスト漏れを優先し、指摘ごとに場所、発生条件、影響を書いてもらう。問題が見つからなければその旨と、確認できなかった範囲を報告してもらう。
+気になる条件があるときは、対象のクライアントや変更後も維持したい挙動を一文添える。
 
-## 見てほしいことに合わせて一文を差し替える
+## 修正後に再レビューを頼む
 
-**変更された箇所に絞る**
+> 最新の差分を見て、前回の指摘が解消されたか確認して。
 
 ```text
-Focus on the changes in this PR.
+Could you check the latest changes and see whether the issues you found last time have been addressed?
 ```
 
-**マージ前に直すべき指摘を分ける**
+別の会話で頼むときは、確認してほしい指摘を添える。
 
-```text
-Separate blocking issues from optional suggestions.
-```
+## 日本語か英語か
 
-**更新後に再レビューを頼む**
+普段は、前提や懸念を正確に書ける言語で頼む。日本語の依頼でも、フィールド名やエラーメッセージは原文のまま添えられる。日英中のコード生成の比較では言語による差があり、その出方はモデルや課題によって変わった。PRレビューでも英語が有利かは、別に確かめる必要がある。 [日英中のコード生成を比較した研究](https://arxiv.org/abs/2609.18311)
 
-```text
-Could you re-review the latest changes and check whether the previous findings have been addressed?
-```
+## 使いながら見直す
 
-`flag` は「注意が必要な点を指摘する」、`regression` は「以前は動いていたものが変更後に壊れること」。次に使ったら、どの一文で期待した指摘が返ったかをここに残す。
+同じ前提を何度も聞き返されたら、次から先に添える。追加した一文のおかげで確認できたことがあれば、どんなPRで役に立ったかを例文に反映する。
