@@ -5,6 +5,7 @@ import { build } from 'esbuild';
 
 const sources = [
   'english/ask-ai-to-review-a-pr.md',
+  'english/everyday-conversation.md',
 ];
 const assetDir = new URL('./assets/', import.meta.url);
 const assets = await readdir(assetDir, { withFileTypes: true });
@@ -34,8 +35,8 @@ const examples = [];
 for (const source of sources) {
   const markdown = await readFile(source, 'utf8');
   // A scene heading, Japanese blockquote, and text fence form one copyable example.
-  const sections = markdown.matchAll(/^## (.+)\r?\n(?:\r?\n)+> (.+)\r?\n(?:\r?\n)+```text\r?\n([\s\S]+?)\r?\n```[ \t]*(?:\r?\n\r?\n発音の目安：([^\r\n]+))?/gm);
-  for (const [, title, description, english, pronunciation] of sections) {
+  const sections = markdown.matchAll(/^## (.+)\r?\n(?:\r?\n)+> (.+)\r?\n(?:\r?\n)+```text\r?\n([\s\S]+?)\r?\n```[ \t]*(?:\r?\n\r?\n発音の目安：([^\r\n]+))?(?:\r?\n\r?\nカテゴリ：([^\r\n]+))?(?:\r?\n\r?\n画像の説明：([^\r\n]+))?/gm);
+  for (const [, title, description, english, pronunciation, categories, imageDescription] of sections) {
     const anchor = title.toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '').replaceAll(' ', '-');
     const sourceUrl = `https://github.com/aq35/developer-field-notes/blob/main/${source}#${encodeURIComponent(anchor)}`;
     const images = assets.filter((asset) => {
@@ -47,7 +48,8 @@ for (const source of sources) {
     examples.push({
       title, description, english: english.replaceAll('\r\n', '\n'),
       groups: pronunciationGroups(english, pronunciation, title),
-      sourceUrl, image: images[0]?.name,
+      categories: (categories ?? '').split('>').map((tag) => tag.trim()).filter(Boolean),
+      sourceUrl, image: images[0]?.name, imageDescription,
     });
   }
 }

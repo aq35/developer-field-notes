@@ -11,13 +11,15 @@ input, button { font: inherit; padding: .45rem .7rem; }
 input { box-sizing: border-box; width: 100%; margin: .35rem 0 1.25rem; }
 article { border: 1px solid GrayText; border-radius: .6rem; padding: 1rem; margin: 1rem 0; }
 h2 { font-size: 1.15rem; margin: 0; }
-pre {
+.english-sentence {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   background: color-mix(in srgb, CanvasText 7%, Canvas);
   padding: .8rem;
   border-radius: .35rem;
-  font-size: 1rem;
+  font-family: 'Iowan Old Style', Georgia, serif;
+  font-size: clamp(1.2rem, 1.05rem + .65vw, 1.5rem);
+  line-height: 1.45;
 }
 .actions { display: flex; flex-wrap: wrap; gap: .65rem 1rem; align-items: center; }
 .pronunciation-groups {
@@ -35,10 +37,33 @@ pre {
   background: color-mix(in srgb, CanvasText 7%, Canvas);
   overflow-wrap: anywhere;
 }
-.pronunciation-group span, .pronunciation-group strong { display: block; }
 .pronunciation-group strong { font-size: .9rem; }
-.example-image { display: block; max-width: 100%; height: auto; margin-top: 1rem; }
+.pronunciation-group [lang="en"] { font-family: 'Iowan Old Style', Georgia, serif; }
+.example-image {
+  display: block;
+  width: min(100%, 15rem);
+  height: auto;
+  margin-top: 1rem;
+  border-radius: .45rem;
+}
 textarea { box-sizing: border-box; width: 100%; margin-top: .6rem; font: inherit; }
+.category-filter { display: flex; flex-wrap: wrap; gap: .4rem; border: 0; margin: 0; padding: 0; }
+.category-filter legend { padding: 0; margin-bottom: .35rem; }
+.category-filter button, .category-list li { border: 1px solid GrayText; border-radius: 1rem; }
+.category-path { margin-bottom: .6rem; }
+.category-path [aria-current="true"] { font-weight: 700; }
+.letter-picker { margin-top: .9rem; }
+.letter-picker summary { cursor: pointer; }
+.letter-options { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
+.letter-options button {
+  min-width: 2.75rem;
+  border: 1px solid GrayText;
+  border-radius: .5rem;
+  font: 700 1.35rem 'Iowan Old Style', Georgia, serif;
+}
+.letter-options button[aria-pressed="true"] { background: CanvasText; color: Canvas; }
+.category-list { display: flex; flex-wrap: wrap; gap: .35rem; margin: .45rem 0 0; padding: 0; list-style: none; }
+.category-list li { padding: .1rem .6rem; font-size: .85rem; }
 button { cursor: pointer; }
 #status { position: fixed; bottom: 1rem; inset-inline-end: 1rem; max-width: calc(100% - 4rem); }
 #status:not(:empty) { padding: .5rem .8rem; background: Canvas; border: 1px solid GrayText; border-radius: .35rem; }
