@@ -108,6 +108,8 @@ function mountReviewTool(config, packs, graph) {
       }
       // The explorer is a read-only view; it never changes review settings.
       const graphQuery = ref('');
+      const learningCases = graph.search('障害事例');
+      const learningPrinciples = graph.search('設計原則').filter(node => node.kind === 'principle');
       const graphCurrentKey = ref('');
       const graphHistory = ref([]);
       const graphMatches = computed(() => graph.search(graphQuery.value));
@@ -291,6 +293,7 @@ function mountReviewTool(config, packs, graph) {
         version: config.version, review, wording, groups, packLayers, enabledPacks, isRequiredPack, visibleTypes, conventions, goal, stage, depth, language, changeTypes,
         domains, selectedDomains, outsidePacks, enabledPackCount, matchingPackCount, showAllDomains, disableOutsidePacks, canDisableOutside, domainLabels,
         graphQuery, graphResults, graphMatches, graphCurrent, graphRelations, graphHistory, openGraphNode, backGraphNode,
+        learningCases, learningPrinciples,
         graphSize: graph.size, graphEdgeCount: graph.edgeCount,
         url, designUrl, context, previousFindings, output, status, notice, prompt, maxChecks, maxFindings,
         isAvailable, isSelected, isAutomatic, hintFor, toggle, selectedChecks, availableCount, activeChecks, tooMany,

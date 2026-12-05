@@ -192,8 +192,13 @@
         </fieldset>
         <details class="graph-explorer" id="graph-explorer">
           <summary>関連情報をたどる・学習する</summary>
-          <p class="hint">領域・パック・レビュー観点・変更種別・目的・公式資料の関係を双方向にたどれます。無効なパックの観点も検索できます。探索してもレビュー設定は変わりません。</p>
+          <p class="hint">領域・パック・レビュー観点・変更種別・目的・公式資料に加え、設計原則と仮想障害事例を双方向にたどれます。無効なパックの観点も検索できます。探索してもレビュー設定は変わりません。</p>
           <p class="hint">{{ graphSize }}項目・{{ graphEdgeCount }}関係（定義から自動生成）</p>
+          <div class="selection-actions" style="margin-top:8px">
+            <button type="button" @click="graphQuery = '設計原則'">設計原則を探す</button>
+            <button type="button" @click="graphQuery = '障害事例'">障害事例を探す</button>
+          </div>
+          <p class="hint">{{ learningPrinciples.length }}原則・{{ learningCases.filter(n => n.kind === 'case').length }}仮想事例。実際に発生した障害や検証結果ではありません。</p>
           <label class="label" for="graph-search">関連情報の検索</label>
           <input id="graph-search" type="search" v-model="graphQuery" placeholder="RDS Proxy、IAM、SQS など">
           <p class="hint" role="status">{{ graphQuery.trim() ? '検索結果' : '領域から探す' }}：{{ graphMatches.length }}件<span v-if="graphMatches.length > graphResults.length">（先頭{{ graphResults.length }}件を表示。検索語で絞ってください）</span></p>
@@ -208,7 +213,13 @@
             </div>
             <p class="graph-kind">{{ graphCurrent.kindLabel }}</p>
             <h3 id="graph-current-title" aria-live="polite">{{ graphCurrent.label }}</h3>
+            <p v-if="graphCurrent.evidenceStatus" class="hint" id="graph-evidence-status">{{ graphCurrent.evidenceStatus }}<span v-if="graphCurrent.kind !== 'case'"> ／ <button type="button" @click="openGraphNode('case:' + graphCurrent.caseId)">元の障害事例</button></span></p>
             <p v-if="graphCurrent.description">{{ graphCurrent.description }}</p>
+            <dl v-if="graphCurrent.assumptions || graphCurrent.expected || graphCurrent.negative">
+              <template v-if="graphCurrent.assumptions"><dt>前提条件</dt><dd>{{ graphCurrent.assumptions }}</dd></template>
+              <template v-if="graphCurrent.expected"><dt>期待する結果・判定基準（未実測）</dt><dd>{{ graphCurrent.expected }}</dd></template>
+              <template v-if="graphCurrent.negative"><dt>反証・検出能力の確認</dt><dd>{{ graphCurrent.negative }}</dd></template>
+            </dl>
             <p v-if="graphCurrent.kind === 'pack' && graphCurrent.alwaysOn" class="hint">共通パック：領域を問わず利用できます。</p>
             <p v-if="graphCurrent.url"><a :href="graphCurrent.url" target="_blank" rel="noopener noreferrer">公式資料を開く</a></p>
             <dl v-if="graphCurrent.why || graphCurrent.instruction">

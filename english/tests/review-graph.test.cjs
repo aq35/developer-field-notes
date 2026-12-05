@@ -73,3 +73,39 @@ test('reference identity preserves fragments and deduplicates repeated reference
   check.references = [{label:'Unsafe',url:'javascript:alert(1)'}];
   assert.throws(() => createReviewGraph(config, sample), /Unsafe source URL/);
 });
+
+test('learning cases link to existing checks and principles and have explicit hypothesis-to-verification chains', () => {
+  for (const item of config.knowledge.cases) {
+    const root = graph.node('case:' + item.id);
+    assert.equal(root.evidenceStatus, '仮想事例・未検証');
+    assert.ok(root.assumptions);
+    for (const id of item.principles) assert.ok(graph.neighbors('principle:' + id).some(e => e.target === root.key));
+    for (const id of item.checks) assert.ok(graph.neighbors('check:' + id).some(e => e.target === root.key));
+    const cause = graph.neighbors(root.key).find(e => e.relation === 'case-cause').node;
+    const mitigation = graph.neighbors(cause.key).find(e => e.relation === 'cause-mitigation').node;
+    const verification = graph.neighbors(mitigation.key).find(e => e.relation === 'mitigation-verification').node;
+    for (const n of [cause, mitigation, verification]) {
+      assert.equal(n.caseId, item.id);
+      assert.equal(n.evidenceStatus, root.evidenceStatus);
+    }
+    assert.ok(verification.expected && verification.negative);
+    assert.ok(graph.neighbors(verification.key).some(e => e.target === mitigation.key));
+  }
+  assert.ok(graph.neighbors('check:aws-db-proxy').some(e => e.target === 'case:proxy-connections'));
+  assert.ok(graph.search('障害事例').some(n => n.key === 'case:proxy-connections'));
+});
+
+test('learning graph rejects unknown references, unmarked evidence and incomplete verification', () => {
+  const badRef = structuredClone(config);
+  badRef.knowledge.cases[0].checks.push('unknown-check');
+  assert.throws(() => createReviewGraph(badRef, packs), /Missing graph endpoint/);
+  const badStatus = structuredClone(config);
+  badStatus.knowledge.cases[0].status = 'verified';
+  assert.throws(() => createReviewGraph(badStatus, packs), /Unsupported case evidence status/);
+  const badVerification = structuredClone(config);
+  delete badVerification.knowledge.cases[0].verification.negative;
+  assert.throws(() => createReviewGraph(badVerification, packs), /Invalid learning.*negative/);
+  const duplicate = structuredClone(config);
+  duplicate.knowledge.cases.push(duplicate.knowledge.cases[0]);
+  assert.throws(() => createReviewGraph(duplicate, packs), /Duplicate graph node/);
+});

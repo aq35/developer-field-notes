@@ -524,3 +524,28 @@ test('missing relationship script fails closed rather than mounting an incomplet
   assert.equal(await tab.locator('#app').count(), 0);
   await tab.close();
 });
+
+test('learning case exploration exposes assumptions, competing hypotheses, mitigation and verification without changing the prompt', async () => {
+  const ui = await open('#packs=&domains=frontend');
+  const original = await ui.prompt();
+  const hash = await ui.hash();
+  const explorer = ui.tab.locator('#graph-explorer');
+  await explorer.locator('summary').click();
+  await explorer.getByRole('button', {name:'障害事例を探す'}).click();
+  await explorer.locator('#graph-results [data-graph-node="case:proxy-connections"]').click();
+  const current = explorer.locator('#graph-current');
+  assert.match(await current.locator('#graph-evidence-status').textContent(), /仮想事例・未検証/);
+  assert.match(await current.textContent(), /前提条件/);
+  await current.locator('[data-graph-node="cause:proxy-connections"]').click();
+  assert.match(await current.textContent(), /未特定/);
+  await current.locator('[data-graph-node="mitigation:proxy-connections"]').click();
+  await current.locator('[data-graph-node="verification:proxy-connections"]').click();
+  assert.match(await current.textContent(), /期待する結果・判定基準（未実測）/);
+  assert.match(await current.textContent(), /反証・検出能力の確認/);
+  await current.getByRole('button', {name:'元の障害事例'}).click();
+  await current.locator('[data-graph-node="principle:evidence-scope"]').click();
+  assert.ok(await current.locator('[data-graph-node="check:aws-obs-causality"]').count());
+  assert.equal(await ui.prompt(), original);
+  assert.equal(await ui.hash(), hash);
+  assert.deepEqual(ui.errors, []);
+});
