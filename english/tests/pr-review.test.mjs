@@ -6,7 +6,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 
 // require() also finds a globally installed Playwright through NODE_PATH.
-const { chromium } = createRequire(import.meta.url)('playwright');
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const vueBundle = require.resolve('vue/dist/vue.global.prod.js');
 
 const page = pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'pr-review.html')).href;
 let browser;
@@ -14,8 +16,16 @@ let browser;
 before(async () => { browser = await chromium.launch(); });
 after(async () => { await browser.close(); });
 
-async function open(hash = '') {
+// Serve the exact pinned Vue bundle locally in tests; keep production CDN/SRI unchanged.
+async function newTab() {
   const tab = await browser.newPage();
+  await tab.route('https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js', route =>
+    route.fulfill({ path: vueBundle, contentType: 'application/javascript', headers: { 'access-control-allow-origin': '*' } }));
+  return tab;
+}
+
+async function open(hash = '') {
+  const tab = await newTab();
   const errors = [];
   tab.on('pageerror', error => errors.push(error.message));
   await tab.goto(page + hash);
@@ -210,7 +220,7 @@ test('research pack is required and shared settings reproduce the same prompt', 
 });
 
 test('missing a pack prevents a misleading partial review tool', async () => {
-  const tab = await browser.newPage();
+  const tab = await newTab();
   await tab.addInitScript(() => {
     const packs = [];
     packs.push = function(pack) {
@@ -234,4 +244,187 @@ test('physical safety and material financial loss are high severity at every rev
     assert.match(prompt, /material financial loss/);
     assert.match(prompt, /report every high-severity finding even if that exceeds the limit/);
   }
+});
+
+test('AWS pack is opt-in and exposes relevant design and implementation checks', async () => {
+  const ui = await open('#packs=&stage=design');
+  assert.equal(await ui.pack('aws').isChecked(), false);
+  assert.equal(await ui.check('aws-choice').count(), 0);
+  await ui.pack('aws').check();
+  await ui.type('AWS：サービス選定・構成変更').check();
+  for (const id of ['aws-choice', 'aws-availability', 'aws-cost']) assert.equal(await ui.check(id).isChecked(), true);
+  assert.match(await ui.prompt(), /AWS architecture and security/);
+  await ui.tab.locator('#review-stage').selectOption('implementation');
+  assert.equal(await ui.check('aws-choice').isChecked(), true);
+  const restored = await open(await ui.hash());
+  assert.equal(await restored.prompt(), await ui.prompt());
+  await ui.pack('aws').uncheck();
+  assert.doesNotMatch(await ui.prompt(), /AWS architecture and security/);
+});
+
+test('AWS evidence and CDK review do not treat synthesis as deployment verification', async () => {
+  const ui = await open('#packs=aws&types=aws-cdk');
+  assert.equal(await ui.check('aws-cdk-change').isChecked(), true);
+  assert.equal(await ui.check('aws-cdk-evidence').isChecked(), true);
+  assert.match(await ui.prompt(), /Do not equate successful synthesis with safe deployment/);
+  const details = ui.check('aws-cdk-change').locator('xpath=ancestor::div[1]').locator('details.more');
+  await details.locator('summary').click();
+  assert.match(await details.textContent(), /論理ID/);
+  const link = details.getByRole('link', {name:'CDKベストプラクティス'});
+  assert.equal(await link.getAttribute('href'), 'https://docs.aws.amazon.com/cdk/v2/guide/best-practices.html');
+  assert.doesNotMatch(await ui.prompt(), /公式資料・学習リンク/);
+});
+
+test('AWS connection review distinguishes client, backend and pinning evidence', async () => {
+  const ui = await open('#packs=aws&types=aws-scale');
+  assert.equal(await ui.check('aws-db-connections').isChecked(), true);
+  assert.match(await ui.prompt(), /proxy client connections and proxy backend connections/);
+  assert.match(await ui.prompt(), /do not infer active work or pinning from total connections alone/);
+  assert.equal(await ui.count(), 8);
+});
+
+test('networking pack works independently of AWS and CDK', async () => {
+  const ui = await open('#packs=aws-networking&types=aws-net-controls&stage=design');
+  assert.equal(await ui.pack('aws').isChecked(), false);
+  for (const id of ['aws-net-sg','aws-net-nacl','aws-net-routes']) {
+    assert.equal(await ui.check(id).isChecked(), true);
+  }
+  const prompt = await ui.prompt();
+  assert.match(prompt, /stateful response traffic/);
+  assert.match(prompt, /both inbound and outbound directions/);
+  assert.match(prompt, /longest-prefix matching/);
+  assert.doesNotMatch(prompt, /AWS architecture and security/);
+  await ui.tab.locator('#review-stage').selectOption('implementation');
+  assert.equal(await ui.check('aws-net-routes').isChecked(), true);
+  const restored = await open(await ui.hash());
+  assert.equal(await restored.prompt(), await ui.prompt());
+  await ui.pack('aws-networking').uncheck();
+  assert.equal(await ui.check('aws-net-sg').count(), 0);
+  assert.doesNotMatch(await ui.prompt(), /AWS networking:/);
+});
+
+test('networking checks include learning links and distinguish evidence layers', async () => {
+  const ui = await open('#packs=aws-networking&types=aws-net-diagnosis');
+  assert.match(await ui.prompt(), /ACCEPT does not prove application success/);
+  assert.match(await ui.prompt(), /configuration analysis does not send traffic/);
+  const details = ui.check('aws-net-diagnosis').locator('xpath=ancestor::div[1]').locator('details.more');
+  await details.locator('summary').click();
+  assert.equal(await details.getByRole('link',{name:'Reachability Analyzer'}).getAttribute('href'),
+    'https://docs.aws.amazon.com/vpc/latest/userguide/reachability-analyzer.html');
+});
+
+test('security pack independently selects IAM evaluation and privilege checks', async () => {
+  const ui = await open('#packs=aws-security&types=aws-sec-trust&stage=design');
+  assert.equal(await ui.pack('aws').isChecked(), false);
+  assert.equal(await ui.pack('aws-networking').isChecked(), false);
+  for (const id of ['aws-sec-trust','aws-sec-evaluation','aws-sec-least-privilege']) {
+    assert.equal(await ui.check(id).isChecked(), true);
+  }
+  assert.match(await ui.prompt(), /resource grants to users or sessions/);
+  assert.match(await ui.prompt(), /matching environment claim alone is not proof/);
+  await ui.tab.locator('#review-stage').selectOption('implementation');
+  const restored = await open(await ui.hash());
+  assert.equal(await restored.prompt(), await ui.prompt());
+  await ui.pack('aws-security').uncheck();
+  assert.equal(await ui.check('aws-sec-trust').count(), 0);
+  assert.doesNotMatch(await ui.prompt(), /AWS security:/);
+});
+
+test('security distinguishes token validation, business authorization and workload identity', async () => {
+  const ui = await open('#packs=aws-security&types=aws-sec-authorization');
+  const prompt = await ui.prompt();
+  assert.match(prompt, /offline JWT verification alone cannot detect all revoked tokens/);
+  assert.match(prompt, /tenant or ownership boundary/);
+  assert.match(prompt, /delegated identity and workload identity separately/);
+  const details = ui.check('aws-sec-jwt').locator('xpath=ancestor::div[1]').locator('details.more');
+  await details.locator('summary').click();
+  assert.equal(await details.getByRole('link',{name:'Cognito JWTの検証'}).getAttribute('href'),
+    'https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-verifying-a-jwt.html');
+});
+
+test('secret rotation review includes key access and running task behavior', async () => {
+  const ui = await open('#packs=aws-security&types=aws-sec-secrets');
+  for (const id of ['aws-sec-secrets','aws-sec-kms','aws-sec-least-privilege']) assert.equal(await ui.check(id).isChecked(), true);
+  assert.match(await ui.prompt(), /startup-time environment injection from runtime retrieval/);
+  assert.match(await ui.prompt(), /previous ciphertext and backup decryptability/);
+  assert.equal(await ui.count(), 8);
+});
+
+test('database pack distinguishes pool ceilings, proxy connections and pinning', async () => {
+  const ui = await open('#packs=aws-database&types=aws-db-connections&stage=design');
+  assert.equal(await ui.pack('aws').isChecked(), false);
+  assert.equal(await ui.pack('aws-compute').isChecked(), false);
+  for (const id of ['aws-db-pool','aws-db-proxy','aws-db-capacity']) assert.equal(await ui.check(id).isChecked(), true);
+  assert.match(await ui.prompt(), /never infer pinning from high total connections alone/);
+  assert.match(await ui.prompt(), /deployment overlap, autoscaling, workers and migration tasks/);
+  await ui.tab.locator('#review-stage').selectOption('implementation');
+  assert.equal(await ui.check('aws-db-pool').isChecked(), true);
+  const restored = await open(await ui.hash());
+  assert.equal(await restored.prompt(), await ui.prompt());
+});
+
+test('DynamoDB design separates access patterns, index capacity and consistency', async () => {
+  const ui = await open('#packs=aws-database&types=aws-db-dynamo-design');
+  for (const id of ['aws-db-dynamo-keys','aws-db-dynamo-capacity','aws-db-dynamo-consistency']) assert.equal(await ui.check(id).isChecked(), true);
+  assert.match(await ui.prompt(), /GSI supports strongly consistent reads/);
+  assert.match(await ui.prompt(), /on-demand capacity removes hot partitions/);
+  assert.match(await ui.prompt(), /TTL cleanup from immediate logical expiry/);
+  assert.equal(await ui.count(), 8);
+});
+
+test('compute pack covers deployment overlap and graceful shutdown independently', async () => {
+  const ui = await open('#packs=aws-compute&types=aws-compute-deployment');
+  assert.equal(await ui.pack('aws-database').isChecked(), false);
+  assert.match(await ui.prompt(), /percentage rounding/);
+  assert.match(await ui.prompt(), /forced termination and duplicate processing/);
+  const details = ui.check('aws-compute-deployment').locator('xpath=ancestor::div[1]').locator('details.more');
+  await details.locator('summary').click();
+  assert.equal(await details.getByRole('link',{name:'ECSローリングデプロイ'}).getAttribute('href'),
+    'https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-ecs.html');
+});
+
+test('lambda concurrency and database checks can be combined without losing common checks', async () => {
+  const ui = await open('#packs=aws-compute,aws-database&types=aws-compute-lambda-scale,aws-db-connections');
+  assert.equal(await ui.check('aws-compute-lambda-concurrency').isChecked(), true);
+  assert.equal(await ui.check('aws-db-proxy').isChecked(), true);
+  assert.equal(await ui.check('why').isChecked(), true);
+  assert.match(await ui.prompt(), /reserved versus provisioned concurrency/);
+  assert.match(await ui.prompt(), /source-specific delivery/);
+  await ui.pack('aws-database').uncheck();
+  assert.equal(await ui.check('aws-db-proxy').count(), 0);
+  assert.equal(await ui.check('aws-compute-lambda-concurrency').isChecked(), true);
+});
+
+test('messaging distinguishes visibility, ordering, and downstream backlog', async () => {
+  const ui = await open('#packs=aws-messaging&types=aws-msg-sqs&stage=design');
+  assert.equal(await ui.pack('aws-compute').isChecked(), false);
+  for (const id of ['aws-msg-sqs-lifecycle','aws-msg-ordering','aws-msg-backlog']) assert.equal(await ui.check(id).isChecked(), true);
+  assert.match(await ui.prompt(), /crash after commit but before delete/);
+  assert.match(await ui.prompt(), /Do not claim end-to-end exactly-once/);
+  await ui.tab.locator('#review-stage').selectOption('implementation');
+  const restored = await open(await ui.hash());
+  assert.equal(await restored.prompt(), await ui.prompt());
+});
+
+test('observability distinguishes missing signals and recovery evidence', async () => {
+  const ui = await open('#packs=aws-observability&types=aws-obs-alarms');
+  assert.equal(await ui.pack('aws-messaging').isChecked(), false);
+  assert.match(await ui.prompt(), /INSUFFICIENT_DATA means healthy/);
+  assert.match(await ui.prompt(), /business recovery/);
+  const details = ui.check('aws-obs-alarms').locator('xpath=ancestor::div[1]').locator('details.more');
+  await details.locator('summary').click();
+  assert.equal(await details.getByRole('link',{name:'CloudWatch Alarmの欠損データ'}).getAttribute('href'),
+    'https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarms-and-missing-data.html');
+});
+
+test('messaging and observability can be combined without losing common checks', async () => {
+  const ui = await open('#packs=aws-messaging,aws-observability&types=aws-msg-dlq,aws-obs-diagnosis');
+  assert.equal(await ui.check('aws-msg-dlq').isChecked(), true);
+  assert.equal(await ui.check('aws-obs-causality').isChecked(), true);
+  assert.equal(await ui.check('why').isChecked(), true);
+  assert.match(await ui.prompt(), /target delivery failure from consumer processing failure/);
+  assert.match(await ui.prompt(), /competing hypotheses/);
+  await ui.pack('aws-messaging').uncheck();
+  assert.equal(await ui.check('aws-msg-dlq').count(), 0);
+  assert.equal(await ui.check('aws-obs-causality').isChecked(), true);
 });

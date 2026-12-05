@@ -26,6 +26,22 @@ for (const pack of packs) {
   if (!pack.label || !config.review.layers[pack.layer]) fail(`Pack ${pack.id} needs a label and a known layer.`);
   if (!pack.alwaysOn && !pack.description) fail(`Optional pack ${pack.id} needs a description.`);
   for (const check of pack.groups.flatMap(group => group.checks)) {
+    if (pack.requireReferences && (!Array.isArray(check.references) || !check.references.length)) {
+      fail(`Check ${check.id} in pack ${pack.id} needs references.`);
+    }
+    if (check.references !== undefined) {
+      if (!Array.isArray(check.references)) fail(`Check ${check.id} references must be an array.`);
+      else for (const source of check.references) {
+        if (typeof source?.label !== 'string' || !source.label.trim() || typeof source.url !== 'string') {
+          fail(`Check ${check.id} has an invalid reference.`);
+          continue;
+        }
+        try {
+          const url = new URL(source.url);
+          if (url.protocol !== 'https:' || url.username || url.password) fail(`Check ${check.id} reference must be HTTPS without credentials.`);
+        } catch { fail(`Check ${check.id} has an invalid reference URL.`); }
+      }
+    }
     if (pack.requireDetails) {
       for (const field of ['why', 'how', 'badExample', 'goodExample']) {
         if (!check[field]) fail(`Check ${check.id} in pack ${pack.id} needs ${field}.`);

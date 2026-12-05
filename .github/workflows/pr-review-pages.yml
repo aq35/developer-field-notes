@@ -38,7 +38,7 @@ jobs:
 
       - name: Install Playwright and Chromium
         run: |
-          npm install --no-save --no-package-lock playwright@1.63.0
+          npm install --no-save --no-package-lock playwright@1.63.0 vue@3.5.13
           npx playwright install --with-deps chromium
 
       - name: Run the browser tests

@@ -336,6 +336,567 @@ window.prReviewConfig = {
           "test-effectiveness",
           "test-purpose"
         ]
+      },
+      {
+        "id": "aws-architecture",
+        "pack": "aws",
+        "label": "AWS：サービス選定・構成変更",
+        "checks": [
+          "aws-choice",
+          "aws-availability",
+          "aws-cost"
+        ]
+      },
+      {
+        "id": "aws-identity",
+        "pack": "aws",
+        "label": "AWS：IAM・資格情報・CI権限",
+        "checks": [
+          "aws-iam",
+          "aws-secrets"
+        ]
+      },
+      {
+        "id": "aws-network",
+        "pack": "aws",
+        "label": "AWS：VPC・入口・CloudFront",
+        "checks": [
+          "aws-network",
+          "aws-edge"
+        ]
+      },
+      {
+        "id": "aws-scale",
+        "pack": "aws",
+        "label": "AWS：ECS・スケール・DB接続",
+        "checks": [
+          "aws-capacity",
+          "aws-db-connections",
+          "aws-availability"
+        ]
+      },
+      {
+        "id": "aws-recovery",
+        "pack": "aws",
+        "label": "AWS：DB・バックアップ・復元",
+        "checks": [
+          "aws-recovery",
+          "aws-db-connections"
+        ]
+      },
+      {
+        "id": "aws-delivery",
+        "pack": "aws",
+        "label": "AWS：CI/CD・ECSデプロイ",
+        "checks": [
+          "aws-delivery",
+          "aws-iam"
+        ]
+      },
+      {
+        "id": "aws-operations",
+        "pack": "aws",
+        "label": "AWS：監視・コスト・運用",
+        "checks": [
+          "aws-observability",
+          "aws-cost"
+        ]
+      },
+      {
+        "id": "aws-cdk",
+        "pack": "aws",
+        "label": "AWS：CDK・CloudFormation変更",
+        "checks": [
+          "aws-cdk-change",
+          "aws-cdk-evidence"
+        ]
+      },
+      {
+        "id": "aws-net-addressing",
+        "pack": "aws-networking",
+        "label": "AWS Networking：VPC・CIDR・サブネット",
+        "checks": [
+          "aws-net-cidr",
+          "aws-net-subnets",
+          "aws-net-routes"
+        ]
+      },
+      {
+        "id": "aws-net-routes",
+        "pack": "aws-networking",
+        "label": "AWS Networking：ルートテーブル・IGW・NAT",
+        "checks": [
+          "aws-net-routes",
+          "aws-net-subnets",
+          "aws-net-nat"
+        ]
+      },
+      {
+        "id": "aws-net-controls",
+        "pack": "aws-networking",
+        "label": "AWS Networking：SG・NACL・通信制御",
+        "checks": [
+          "aws-net-sg",
+          "aws-net-nacl",
+          "aws-net-routes"
+        ]
+      },
+      {
+        "id": "aws-net-endpoints",
+        "pack": "aws-networking",
+        "label": "AWS Networking：VPC Endpoint・外部通信",
+        "checks": [
+          "aws-net-endpoints",
+          "aws-net-nat",
+          "aws-net-dns"
+        ]
+      },
+      {
+        "id": "aws-net-lb",
+        "pack": "aws-networking",
+        "label": "AWS Networking：ALB・NLB・ターゲット",
+        "checks": [
+          "aws-net-lb",
+          "aws-net-sg",
+          "aws-net-dns"
+        ]
+      },
+      {
+        "id": "aws-net-dns",
+        "pack": "aws-networking",
+        "label": "AWS Networking：Route 53・名前解決",
+        "checks": [
+          "aws-net-dns",
+          "aws-net-routes"
+        ]
+      },
+      {
+        "id": "aws-net-ipv6",
+        "pack": "aws-networking",
+        "label": "AWS Networking：IPv6・デュアルスタック",
+        "checks": [
+          "aws-net-ipv6",
+          "aws-net-routes",
+          "aws-net-sg"
+        ]
+      },
+      {
+        "id": "aws-net-interconnect",
+        "pack": "aws-networking",
+        "label": "AWS Networking：VPC間・オンプレ接続",
+        "checks": [
+          "aws-net-interconnect",
+          "aws-net-routes",
+          "aws-net-dns"
+        ]
+      },
+      {
+        "id": "aws-net-diagnosis",
+        "pack": "aws-networking",
+        "label": "AWS Networking：疎通確認・障害調査",
+        "checks": [
+          "aws-net-diagnosis",
+          "aws-net-routes",
+          "aws-net-sg"
+        ]
+      },
+      {
+        "id": "aws-sec-iam",
+        "pack": "aws-security",
+        "label": "AWS Security：IAMポリシー・実効権限",
+        "checks": [
+          "aws-sec-evaluation",
+          "aws-sec-least-privilege"
+        ]
+      },
+      {
+        "id": "aws-sec-trust",
+        "pack": "aws-security",
+        "label": "AWS Security：STS・OIDC・信頼ポリシー",
+        "checks": [
+          "aws-sec-trust",
+          "aws-sec-evaluation",
+          "aws-sec-least-privilege"
+        ]
+      },
+      {
+        "id": "aws-sec-login",
+        "pack": "aws-security",
+        "label": "AWS Security：Cognito・OAuth・ログイン",
+        "checks": [
+          "aws-sec-cognito-login",
+          "aws-sec-jwt",
+          "aws-sec-authz"
+        ]
+      },
+      {
+        "id": "aws-sec-authorization",
+        "pack": "aws-security",
+        "label": "AWS Security：JWT・認可・テナント境界",
+        "checks": [
+          "aws-sec-jwt",
+          "aws-sec-authz",
+          "aws-sec-service-boundary"
+        ]
+      },
+      {
+        "id": "aws-sec-internal",
+        "pack": "aws-security",
+        "label": "AWS Security：サービス間認証・エッジ境界",
+        "checks": [
+          "aws-sec-service-boundary",
+          "aws-sec-trust",
+          "aws-sec-authz"
+        ]
+      },
+      {
+        "id": "aws-sec-encryption",
+        "pack": "aws-security",
+        "label": "AWS Security：KMS・暗号化・データ保護",
+        "checks": [
+          "aws-sec-kms",
+          "aws-sec-data"
+        ]
+      },
+      {
+        "id": "aws-sec-secrets",
+        "pack": "aws-security",
+        "label": "AWS Security：Secrets Manager・ローテーション",
+        "checks": [
+          "aws-sec-secrets",
+          "aws-sec-kms",
+          "aws-sec-least-privilege"
+        ]
+      },
+      {
+        "id": "aws-sec-public",
+        "pack": "aws-security",
+        "label": "AWS Security：WAF・公開API・防御",
+        "checks": [
+          "aws-sec-edge",
+          "aws-sec-service-boundary",
+          "aws-sec-authz"
+        ]
+      },
+      {
+        "id": "aws-sec-audit",
+        "pack": "aws-security",
+        "label": "AWS Security：監査・検知・インシデント対応",
+        "checks": [
+          "aws-sec-audit",
+          "aws-sec-evaluation"
+        ]
+      },
+      {
+        "id": "aws-db-selection",
+        "pack": "aws-database",
+        "label": "AWS Database：DB選定・アクセスパターン",
+        "checks": [
+          "aws-db-selection",
+          "aws-db-dynamo-keys"
+        ]
+      },
+      {
+        "id": "aws-db-aurora",
+        "pack": "aws-database",
+        "label": "AWS Database：RDS・Aurora構成・容量",
+        "checks": [
+          "aws-db-aurora-topology",
+          "aws-db-capacity",
+          "aws-db-failover"
+        ]
+      },
+      {
+        "id": "aws-db-connections",
+        "pack": "aws-database",
+        "label": "AWS Database：接続プール・RDS Proxy",
+        "checks": [
+          "aws-db-pool",
+          "aws-db-proxy",
+          "aws-db-capacity"
+        ]
+      },
+      {
+        "id": "aws-db-failover",
+        "pack": "aws-database",
+        "label": "AWS Database：フェイルオーバー・DB復旧",
+        "checks": [
+          "aws-db-failover",
+          "aws-db-aurora-topology",
+          "aws-db-migration"
+        ]
+      },
+      {
+        "id": "aws-db-dynamo-design",
+        "pack": "aws-database",
+        "label": "AWS Database：DynamoDBキー・GSI・検索",
+        "checks": [
+          "aws-db-dynamo-keys",
+          "aws-db-dynamo-capacity",
+          "aws-db-dynamo-consistency"
+        ]
+      },
+      {
+        "id": "aws-db-dynamo-write",
+        "pack": "aws-database",
+        "label": "AWS Database：DynamoDB更新・整合性",
+        "checks": [
+          "aws-db-dynamo-consistency",
+          "aws-db-dynamo-keys"
+        ]
+      },
+      {
+        "id": "aws-db-dynamo-scale",
+        "pack": "aws-database",
+        "label": "AWS Database：DynamoDB容量・スロットリング",
+        "checks": [
+          "aws-db-dynamo-capacity",
+          "aws-db-dynamo-keys"
+        ]
+      },
+      {
+        "id": "aws-db-migration",
+        "pack": "aws-database",
+        "label": "AWS Database：DB移行・バックアップ",
+        "checks": [
+          "aws-db-migration",
+          "aws-db-failover"
+        ]
+      },
+      {
+        "id": "aws-compute-selection",
+        "pack": "aws-compute",
+        "label": "AWS Compute：実行基盤の選定",
+        "checks": [
+          "aws-compute-selection",
+          "aws-compute-cost"
+        ]
+      },
+      {
+        "id": "aws-compute-task",
+        "pack": "aws-compute",
+        "label": "AWS Compute：ECSタスク定義・起動",
+        "checks": [
+          "aws-compute-task",
+          "aws-compute-shutdown"
+        ]
+      },
+      {
+        "id": "aws-compute-scaling",
+        "pack": "aws-compute",
+        "label": "AWS Compute：ECSオートスケーリング",
+        "checks": [
+          "aws-compute-service-scale",
+          "aws-compute-deployment",
+          "aws-compute-task"
+        ]
+      },
+      {
+        "id": "aws-compute-deployment",
+        "pack": "aws-compute",
+        "label": "AWS Compute：ECSデプロイ・入替",
+        "checks": [
+          "aws-compute-deployment",
+          "aws-compute-shutdown",
+          "aws-compute-task"
+        ]
+      },
+      {
+        "id": "aws-compute-shutdown",
+        "pack": "aws-compute",
+        "label": "AWS Compute：ECS停止・Worker・再処理",
+        "checks": [
+          "aws-compute-shutdown",
+          "aws-compute-deployment"
+        ]
+      },
+      {
+        "id": "aws-compute-lambda-runtime",
+        "pack": "aws-compute",
+        "label": "AWS Compute：Lambda実行環境",
+        "checks": [
+          "aws-compute-lambda-runtime",
+          "aws-compute-lambda-concurrency"
+        ]
+      },
+      {
+        "id": "aws-compute-lambda-scale",
+        "pack": "aws-compute",
+        "label": "AWS Compute：Lambda同時実行・下流負荷",
+        "checks": [
+          "aws-compute-lambda-concurrency",
+          "aws-compute-lambda-runtime",
+          "aws-compute-lambda-events"
+        ]
+      },
+      {
+        "id": "aws-compute-lambda-events",
+        "pack": "aws-compute",
+        "label": "AWS Compute：Lambdaイベント・再試行",
+        "checks": [
+          "aws-compute-lambda-events",
+          "aws-compute-lambda-concurrency"
+        ]
+      },
+      {
+        "id": "aws-compute-ec2",
+        "pack": "aws-compute",
+        "label": "AWS Compute：EC2・ASG・インスタンス更新",
+        "checks": [
+          "aws-compute-ec2",
+          "aws-compute-selection"
+        ]
+      },
+      {
+        "id": "aws-compute-cost",
+        "pack": "aws-compute",
+        "label": "AWS Compute：Computeコスト・性能",
+        "checks": [
+          "aws-compute-cost",
+          "aws-compute-selection"
+        ]
+      },
+      {
+        "id": "aws-msg-selection",
+        "pack": "aws-messaging",
+        "label": "AWS Messaging：サービス選定・イベント設計",
+        "checks": [
+          "aws-msg-selection",
+          "aws-msg-outbox"
+        ]
+      },
+      {
+        "id": "aws-msg-sqs",
+        "pack": "aws-messaging",
+        "label": "AWS Messaging：SQS・Worker・削除",
+        "checks": [
+          "aws-msg-sqs-lifecycle",
+          "aws-msg-ordering",
+          "aws-msg-backlog"
+        ]
+      },
+      {
+        "id": "aws-msg-ordering",
+        "pack": "aws-messaging",
+        "label": "AWS Messaging：FIFO・順序・冪等性",
+        "checks": [
+          "aws-msg-ordering",
+          "aws-msg-sqs-lifecycle",
+          "aws-msg-outbox"
+        ]
+      },
+      {
+        "id": "aws-msg-backlog",
+        "pack": "aws-messaging",
+        "label": "AWS Messaging：滞留・スケール・再処理",
+        "checks": [
+          "aws-msg-backlog",
+          "aws-msg-dlq",
+          "aws-msg-sqs-lifecycle"
+        ]
+      },
+      {
+        "id": "aws-msg-dlq",
+        "pack": "aws-messaging",
+        "label": "AWS Messaging：DLQ・再試行",
+        "checks": [
+          "aws-msg-dlq",
+          "aws-msg-sqs-lifecycle"
+        ]
+      },
+      {
+        "id": "aws-msg-sns",
+        "pack": "aws-messaging",
+        "label": "AWS Messaging：SNS・購読・フィルター",
+        "checks": [
+          "aws-msg-sns",
+          "aws-msg-dlq"
+        ]
+      },
+      {
+        "id": "aws-msg-eventbridge",
+        "pack": "aws-messaging",
+        "label": "AWS Messaging：EventBridge・Scheduler",
+        "checks": [
+          "aws-msg-eventbridge",
+          "aws-msg-dlq"
+        ]
+      },
+      {
+        "id": "aws-msg-outbox",
+        "pack": "aws-messaging",
+        "label": "AWS Messaging：DB更新とイベント発行",
+        "checks": [
+          "aws-msg-outbox",
+          "aws-msg-ordering"
+        ]
+      },
+      {
+        "id": "aws-obs-signals",
+        "pack": "aws-observability",
+        "label": "AWS Observability：SLI/SLO・業務監視",
+        "checks": [
+          "aws-obs-signals",
+          "aws-obs-metrics",
+          "aws-obs-alarms"
+        ]
+      },
+      {
+        "id": "aws-obs-metrics",
+        "pack": "aws-observability",
+        "label": "AWS Observability：メトリクス・Dashboard",
+        "checks": [
+          "aws-obs-metrics",
+          "aws-obs-signals"
+        ]
+      },
+      {
+        "id": "aws-obs-alarms",
+        "pack": "aws-observability",
+        "label": "AWS Observability：Alarm・通知・欠損",
+        "checks": [
+          "aws-obs-alarms",
+          "aws-obs-response"
+        ]
+      },
+      {
+        "id": "aws-obs-logs",
+        "pack": "aws-observability",
+        "label": "AWS Observability：ログ・保持・相関",
+        "checks": [
+          "aws-obs-logs",
+          "aws-obs-traces"
+        ]
+      },
+      {
+        "id": "aws-obs-traces",
+        "pack": "aws-observability",
+        "label": "AWS Observability：分散トレース・相関",
+        "checks": [
+          "aws-obs-traces",
+          "aws-obs-logs",
+          "aws-obs-metrics"
+        ]
+      },
+      {
+        "id": "aws-obs-diagnosis",
+        "pack": "aws-observability",
+        "label": "AWS Observability：性能・障害の原因調査",
+        "checks": [
+          "aws-obs-causality",
+          "aws-obs-metrics",
+          "aws-obs-traces"
+        ]
+      },
+      {
+        "id": "aws-obs-response",
+        "pack": "aws-observability",
+        "label": "AWS Observability：Runbook・復旧",
+        "checks": [
+          "aws-obs-response",
+          "aws-obs-alarms",
+          "aws-obs-signals"
+        ]
       }
     ],
     "defaultDepth": "standard",
@@ -373,6 +934,13 @@ window.prReviewConfig = {
     "go",
     "gorm",
     "mysql",
-    "graphql"
+    "graphql",
+    "aws",
+    "aws-networking",
+    "aws-security",
+    "aws-database",
+    "aws-compute",
+    "aws-messaging",
+    "aws-observability"
   ]
 };
