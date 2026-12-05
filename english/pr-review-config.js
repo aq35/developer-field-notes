@@ -925,6 +925,102 @@ window.prReviewConfig = {
       "architecture": "アーキテクチャ",
       "technology": "技術",
       "domain": "業務ドメイン"
+    },
+    "domains": {
+      "infrastructure": {
+        "label": "Infrastructure",
+        "description": "クラウド・ネットワーク・実行環境・CI/CD・運用"
+      },
+      "backend": {
+        "label": "Backend",
+        "description": "API・業務処理・言語・永続化・サービス間通信"
+      },
+      "database": {
+        "label": "Database",
+        "description": "データ設計・SQL・接続・整合性・復旧"
+      },
+      "frontend": {
+        "label": "Frontend",
+        "description": "クライアント・API契約（React等の専用パックは今後追加）"
+      },
+      "distributed": {
+        "label": "Distributed Systems",
+        "description": "非同期・整合性・障害・サービス間連携"
+      },
+      "security": {
+        "label": "Security",
+        "description": "認証・認可・通信制御・鍵・監査"
+      },
+      "edge": {
+        "label": "Edge / Robotics",
+        "description": "デバイスとクラウドの境界（物理制御・安全の専用パックは今後追加）"
+      },
+      "research": {
+        "label": "Research & Verification",
+        "description": "技術調査・実験・性能測定・検証"
+      }
+    },
+    "packDomains": {
+      "distributed": [
+        "backend",
+        "distributed",
+        "edge"
+      ],
+      "research": [
+        "research"
+      ],
+      "go": [
+        "backend"
+      ],
+      "gorm": [
+        "backend",
+        "database"
+      ],
+      "mysql": [
+        "backend",
+        "database"
+      ],
+      "graphql": [
+        "backend",
+        "frontend"
+      ],
+      "aws": [
+        "infrastructure"
+      ],
+      "aws-networking": [
+        "infrastructure",
+        "security",
+        "edge"
+      ],
+      "aws-security": [
+        "infrastructure",
+        "backend",
+        "security"
+      ],
+      "aws-database": [
+        "infrastructure",
+        "backend",
+        "database",
+        "distributed"
+      ],
+      "aws-compute": [
+        "infrastructure",
+        "backend"
+      ],
+      "aws-messaging": [
+        "infrastructure",
+        "backend",
+        "distributed",
+        "edge"
+      ],
+      "aws-observability": [
+        "infrastructure",
+        "backend",
+        "distributed",
+        "security",
+        "research",
+        "edge"
+      ]
     }
   },
   "expectedPacks": [

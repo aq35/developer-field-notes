@@ -33,6 +33,10 @@
     .more dd { margin: 0; }
     .layer { margin-top: 10px; }
     .layer-label { font-size: .875rem; font-weight: 700; color: #485770; }
+    .domain-tags { color: #485770; font-size: .75rem; overflow-wrap: anywhere; }
+    .domain-section { border-bottom: 1px solid #d7dfeb; padding-bottom: 14px; }
+    .outside-packs { margin-top: 14px; padding-top: 12px; border-top: 1px solid #d7dfeb; }
+    .scope-summary { font-size: .875rem; color: #485770; }
     .badge { font-size: .75rem; font-weight: 700; color: #0055a5; background: #e3efff; border-radius: 6px; padding: 0 6px; margin-left: 6px; white-space: nowrap; }
     .version { font-size: .8125rem; color: #63718a; margin-top: 24px; }
     .mobile-copy { display: none; }
@@ -73,7 +77,7 @@
   <noscript>このツールを使うには JavaScript を有効にしてください。</noscript>
   <main>
     <h1>PR・設計・技術調査のレビュー依頼</h1>
-    <p>PRの目的・段階・変更内容から観点を選び、AIに貼り付ける英文を作成します。</p>
+    <p>領域から技術パックを探し、PRの目的・段階・変更内容に合わせて観点を選び、AIに貼り付ける英文を作成します。</p>
     <p id="load-error" hidden role="alert"></p>
     <div id="app" class="grid" v-cloak>
       <section class="panel stack" aria-labelledby="settings">
@@ -129,9 +133,24 @@
             <textarea id="previous-findings" rows="4" v-model="previousFindings" aria-describedby="previous-hint"></textarea>
           </div>
         </div>
+        <fieldset class="domain-section">
+          <legend>レビュー対象の領域（絞り込み）</legend>
+          <p class="hint">複数選択できます。領域はパックを探すための分類です。領域を選ぶだけではレビュー観点を追加・解除しません。共通の観点は常に表示します。</p>
+          <div class="types">
+            <label class="choice" v-for="domain in domains" :key="domain.id">
+              <input type="checkbox" :data-domain="domain.id" :value="domain.id" v-model="selectedDomains">
+              <span class="choice-text"><span>{{ domain.label }}</span><span class="choice-hint">{{ domain.description }}</span></span>
+            </label>
+          </div>
+          <div class="selection-actions" style="margin-top:8px">
+            <button type="button" @click="showAllDomains" :disabled="selectedDomains.length === 0">全領域を表示</button>
+          </div>
+        </fieldset>
         <fieldset>
-          <legend>対象の技術・領域</legend>
-          <p class="hint">選んだ領域の観点と変更の種類だけを表示します。共通の観点は常に表示します。</p>
+          <legend>対象の技術・観点パック</legend>
+          <p class="scope-summary" id="pack-scope" role="status">関連するパック：{{ matchingPackCount }}件 ／ 有効なパック：{{ enabledPackCount }}件（全領域合計）</p>
+          <p class="hint">技術パックを選ぶと、その観点と変更の種類が表示されます。パックは複数領域に関連できますが、同じパックは一度だけ表示します。</p>
+          <p v-if="matchingPackCount === 0" class="hint">この領域に関連するパックはまだありません。別の領域を選ぶか全領域を表示してください。</p>
           <div class="layer" v-for="layer in packLayers" :key="layer.id">
             <div class="layer-label">{{ layer.label }}</div>
             <div class="types">
@@ -140,6 +159,23 @@
                 <span class="choice-text">
                   <span>{{ pack.label }}</span>
                   <span class="choice-hint">{{ pack.description }}{{ isRequiredPack(pack.id) ? '（現在の主目的に必須）' : '' }}</span>
+                  <span class="domain-tags">{{ domainLabels(pack) }}</span>
+                </span>
+              </label>
+            </div>
+          </div>
+          <div v-if="outsidePacks.length" class="outside-packs" id="outside-packs">
+            <div class="heading">
+              <span class="layer-label">絞り込み対象外で有効なパック（{{ outsidePacks.length }}件）</span>
+              <div class="selection-actions"><button type="button" @click="disableOutsidePacks" :disabled="!canDisableOutside">対象外の任意パックを解除</button></div>
+            </div>
+            <p class="hint">次のパックもレビューに含まれています。不要なら個別に解除するか、上のボタンを使ってください。主目的に必須のパックは解除できません。</p>
+            <div class="types">
+              <label class="choice" v-for="pack in outsidePacks" :key="pack.id">
+                <input type="checkbox" :data-pack="pack.id" :value="pack.id" v-model="enabledPacks" :disabled="isRequiredPack(pack.id)">
+                <span class="choice-text">
+                  <span>{{ pack.label }}{{ isRequiredPack(pack.id) ? '（現在の主目的に必須）' : '' }}</span>
+                  <span class="domain-tags">{{ domainLabels(pack) }}</span>
                 </span>
               </label>
             </div>

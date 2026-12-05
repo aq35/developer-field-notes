@@ -1,6 +1,6 @@
 # レビュー観点のパック
 
-レビュー観点は、層ごとにファイルを分けて管理する。ツールの画面では「対象の技術・領域」で選んだパックの観点だけが表示される。
+レビュー観点は、層ごとにファイルを分けて管理する。ツールの画面では領域で技術パックを探し、有効にしたパックの観点だけが表示される（共通の観点は常に表示）。
 
 | 層 | 入れるもの | 例 |
 | --- | --- | --- |
@@ -39,7 +39,7 @@
 ## パックを追加する手順
 
 1. `checks/` に新しいファイルを作り、既存のパックと同じ形で `window.prReviewPacks` に追加する。
-2. `pr-review-config.js` の `expectedPacks` にIDを追加し、`pr-review.html` に `<script src="./checks/ファイル名.js" defer></script>` を追加する。
+2. `pr-review-config.js` の `expectedPacks` にIDを追加し、`pr-review.html` に `<script src="./checks/ファイル名.js" defer></script>` を追加する。任意パックの場合は `review.packDomains` に既存の領域IDを1つ以上付ける。
 3. 必要なら `pr-review-config.js` の `changeTypes` に、`pack` を付けた変更の種類を追加する。共通の変更種別は技術非依存の `checks` / `designChecks` を持ち、技術固有の補足は `technologyChecks` に分離する。共通の観点は3つを目安にし、技術固有の補足を含めて8件を超える場合は画面の警告で絞る。
 4. `node english/validate-pr-review-config.js` と `node --test english/tests/pr-review.test.mjs` を実行する。
 
@@ -58,3 +58,11 @@ DBの選択・性能・整合性はAWS Database、ECS/Lambda/EC2の実行・ス�
 ## AWS MessagingとAWS Observabilityの使い方
 
 配送・再試行・非同期処理はMessaging、測定・原因調査・復旧証拠はObservabilityを選ぶ。両方に関わる変更では業務完了を共通の判断軸とする。[非同期処理と監視の因果関係](aws-messaging-observability-guide.md) に練習例を記載。
+
+## 領域（Domain）と技術パックの区別
+
+`review.domains` は画面のナビゲーション分類、`review.packDomains` は任意パックIDと複数の領域IDの対応。層（layer）や業務ドメインとは別の軸。パックと観点IDは一元管理し、領域ごとに複製しない。例えば AWS Database は Infrastructure・Backend・Database・Distributed Systems から探せる。
+
+領域を複数選んだ場合は和集合（OR）を表示する。領域が未選択なら全領域を表示。絞り込みはパックの有効化、変更種別、手動選択、生成プロンプトには作用しない。有効な対象外パックは別欄に表示し、明示的に解除できる。主目的に必須のパックは解除できない。解除したパックに対する手動選択・変更種別は再有効化時に復元する既存の挙動を維持する。
+
+共有URLの `domains` は任意の画面表示設定。旧URLは全領域表示で、既存の `packs`・`types`・`add`・`remove` の意味を変えない。FrontendやEdge / Roboticsは関連パックへの入口であり、専用レビュー観点が完成したことを意味しない。

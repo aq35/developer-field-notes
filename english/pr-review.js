@@ -33,16 +33,15 @@ function mountReviewTool(config, packs) {
   const packOf = new Map(packs.flatMap(pack => pack.groups.flatMap(group => group.checks.map(check => [check.id, pack.id]))));
   const optionalPacks = packs.filter(pack => !pack.alwaysOn);
   const packIds = new Set(optionalPacks.map(pack => pack.id));
-  const packLayers = Object.entries(review.layers)
-    .map(([id, label]) => ({ id, label, packs: optionalPacks.filter(pack => pack.layer === id) }))
-    .filter(layer => layer.packs.length);
+  const domainIds = new Set(Object.keys(review.domains));
+  const domains = Object.entries(review.domains).map(([id, domain]) => ({ id, ...domain }));
   const checkIds = new Set(allChecks.map(check => check.id));
   const typeIds = new Set(review.changeTypes.map(type => type.id));
 
   // Only selections go in the URL; PR links and free text stay on this page.
   function readSharedState() {
     const params = new URLSearchParams(location.hash.slice(1));
-    const list = (name, allowed) => (params.get(name) || '').split(',').filter(id => allowed.has(id));
+    const list = (name, allowed) => [...new Set((params.get(name) || '').split(',').filter(id => allowed.has(id)))];
     const pick = (name, options, fallback) => Object.hasOwn(options, params.get(name) ?? '') ? params.get(name) : fallback;
     return {
       goal: pick('goal', review.goals, review.defaultGoal),
@@ -50,6 +49,7 @@ function mountReviewTool(config, packs) {
       depth: pick('depth', review.depths, review.defaultDepth),
       language: pick('lang', wording.languages, wording.defaultLanguage),
       changeTypes: list('types', typeIds),
+      domains: list('domains', domainIds),
       packs: params.has('packs') ? list('packs', packIds) : null,
       added: list('add', checkIds),
       removed: list('remove', checkIds),
@@ -66,6 +66,8 @@ function mountReviewTool(config, packs) {
       const depth = ref(shared.depth);
       const language = ref(shared.language);
       const changeTypes = ref(shared.changeTypes);
+      // Navigation only: filtering must never change the review scope or silently drop checks.
+      const selectedDomains = ref(shared.domains);
       // Optional check packs; a goal can require some, such as research for investigations.
       const enabledPacks = ref(shared.packs ?? optionalPacks.filter(pack => pack.defaultEnabled).map(pack => pack.id));
       const requiredPacks = computed(() => review.goals[goal.value].packs || []);
@@ -75,6 +77,28 @@ function mountReviewTool(config, packs) {
       }
       enableGoalPacks();
       watch(goal, enableGoalPacks);
+
+      function matchesDomains(pack) {
+        return selectedDomains.value.length === 0 ||
+          (review.packDomains[pack.id] || []).some(id => selectedDomains.value.includes(id));
+      }
+      const packLayers = computed(() => Object.entries(review.layers)
+        .map(([id, label]) => ({ id, label, packs: optionalPacks.filter(pack => pack.layer === id && matchesDomains(pack)) }))
+        .filter(layer => layer.packs.length));
+      // Active packs outside the filter stay visible and editable in a separate list.
+      const outsidePacks = computed(() => optionalPacks.filter(pack =>
+        enabledPacks.value.includes(pack.id) && !matchesDomains(pack)));
+      const enabledPackCount = computed(() => optionalPacks.filter(pack => enabledPacks.value.includes(pack.id)).length);
+      const matchingPackCount = computed(() => optionalPacks.filter(matchesDomains).length);
+      function showAllDomains() { selectedDomains.value = []; }
+      function disableOutsidePacks() {
+        const outside = new Set(outsidePacks.value.filter(pack => !isRequiredPack(pack.id)).map(pack => pack.id));
+        enabledPacks.value = enabledPacks.value.filter(id => !outside.has(id));
+      }
+      const canDisableOutside = computed(() => outsidePacks.value.some(pack => !isRequiredPack(pack.id)));
+      function domainLabels(pack) {
+        return (review.packDomains[pack.id] || []).map(id => review.domains[id].label).join(' / ');
+      }
       const conventions = ref('');
       // Manual choices are kept apart from the automatic ones, so changing the goal,
       // stage or change types never discards them.
@@ -177,6 +201,7 @@ function mountReviewTool(config, packs) {
 
       const shareHash = computed(() => {
         const params = new URLSearchParams({ goal: goal.value, stage: stage.value, depth: depth.value, lang: language.value, packs: enabledPacks.value.join(',') });
+        if (selectedDomains.value.length) params.set('domains', selectedDomains.value.join(','));
         if (changeTypes.value.length) params.set('types', changeTypes.value.join(','));
         if (added.value.length) params.set('add', added.value.join(','));
         if (removed.value.length) params.set('remove', removed.value.join(','));
@@ -235,6 +260,7 @@ function mountReviewTool(config, packs) {
 
       return {
         version: config.version, review, wording, groups, packLayers, enabledPacks, isRequiredPack, visibleTypes, conventions, goal, stage, depth, language, changeTypes,
+        domains, selectedDomains, outsidePacks, enabledPackCount, matchingPackCount, showAllDomains, disableOutsidePacks, canDisableOutside, domainLabels,
         url, designUrl, context, previousFindings, output, status, notice, prompt, maxChecks, maxFindings,
         isAvailable, isSelected, isAutomatic, hintFor, toggle, selectedChecks, availableCount, activeChecks, tooMany,
         resetToRecommended, clearSelection, copyShareUrl, copyPrompt

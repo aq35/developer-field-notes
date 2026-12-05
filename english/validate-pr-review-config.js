@@ -70,6 +70,27 @@ for (const group of groups) {
 }
 
 const { review, prompt } = config;
+// Navigation metadata must classify every optional pack exactly once by ID.
+const domains = review.domains || {};
+const domainIds = new Set(Object.keys(domains));
+if (!domainIds.size) fail('At least one review domain is required.');
+for (const [id, domain] of Object.entries(domains)) {
+  if (!/^[a-z][a-z0-9-]*$/.test(id) || typeof domain?.label !== 'string' || !domain.label.trim() ||
+      typeof domain?.description !== 'string' || !domain.description.trim()) fail(`Invalid review domain: ${id}`);
+}
+const optionalPackIds = new Set(packs.filter(pack => !pack.alwaysOn).map(pack => pack.id));
+const packDomains = review.packDomains || {};
+for (const id of optionalPackIds) {
+  if (!Object.hasOwn(packDomains, id)) fail(`Optional pack ${id} has no domain classification.`);
+}
+const usedDomains = new Set();
+for (const [id, tags] of Object.entries(packDomains)) {
+  if (!optionalPackIds.has(id)) fail(`Domain classification for unknown or always-on pack: ${id}`);
+  if (!Array.isArray(tags) || !tags.length || new Set(tags).size !== tags.length ||
+      tags.some(tag => !domainIds.has(tag))) fail(`Invalid domains for pack ${id}.`);
+  else tags.forEach(tag => usedDomains.add(tag));
+}
+for (const id of domainIds) if (!usedDomains.has(id)) fail(`Review domain ${id} has no related pack.`);
 const known = (where, id) => { if (!ids.has(id)) fail(`${where} refers to unknown check id: ${id}`); };
 if (!review.goals[review.defaultGoal]) fail(`defaultGoal not found: ${review.defaultGoal}`);
 if (!review.stages[review.defaultStage]) fail(`defaultStage not found: ${review.defaultStage}`);
