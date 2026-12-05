@@ -586,6 +586,175 @@ window.prReviewConfig = {
           "aws-sec-audit",
           "aws-sec-evaluation"
         ]
+      },
+      {
+        "id": "aws-db-selection",
+        "pack": "aws-database",
+        "label": "AWS Database：DB選定・アクセスパターン",
+        "checks": [
+          "aws-db-selection",
+          "aws-db-dynamo-keys"
+        ]
+      },
+      {
+        "id": "aws-db-aurora",
+        "pack": "aws-database",
+        "label": "AWS Database：RDS・Aurora構成・容量",
+        "checks": [
+          "aws-db-aurora-topology",
+          "aws-db-capacity",
+          "aws-db-failover"
+        ]
+      },
+      {
+        "id": "aws-db-connections",
+        "pack": "aws-database",
+        "label": "AWS Database：接続プール・RDS Proxy",
+        "checks": [
+          "aws-db-pool",
+          "aws-db-proxy",
+          "aws-db-capacity"
+        ]
+      },
+      {
+        "id": "aws-db-failover",
+        "pack": "aws-database",
+        "label": "AWS Database：フェイルオーバー・DB復旧",
+        "checks": [
+          "aws-db-failover",
+          "aws-db-aurora-topology",
+          "aws-db-migration"
+        ]
+      },
+      {
+        "id": "aws-db-dynamo-design",
+        "pack": "aws-database",
+        "label": "AWS Database：DynamoDBキー・GSI・検索",
+        "checks": [
+          "aws-db-dynamo-keys",
+          "aws-db-dynamo-capacity",
+          "aws-db-dynamo-consistency"
+        ]
+      },
+      {
+        "id": "aws-db-dynamo-write",
+        "pack": "aws-database",
+        "label": "AWS Database：DynamoDB更新・整合性",
+        "checks": [
+          "aws-db-dynamo-consistency",
+          "aws-db-dynamo-keys"
+        ]
+      },
+      {
+        "id": "aws-db-dynamo-scale",
+        "pack": "aws-database",
+        "label": "AWS Database：DynamoDB容量・スロットリング",
+        "checks": [
+          "aws-db-dynamo-capacity",
+          "aws-db-dynamo-keys"
+        ]
+      },
+      {
+        "id": "aws-db-migration",
+        "pack": "aws-database",
+        "label": "AWS Database：DB移行・バックアップ",
+        "checks": [
+          "aws-db-migration",
+          "aws-db-failover"
+        ]
+      },
+      {
+        "id": "aws-compute-selection",
+        "pack": "aws-compute",
+        "label": "AWS Compute：実行基盤の選定",
+        "checks": [
+          "aws-compute-selection",
+          "aws-compute-cost"
+        ]
+      },
+      {
+        "id": "aws-compute-task",
+        "pack": "aws-compute",
+        "label": "AWS Compute：ECSタスク定義・起動",
+        "checks": [
+          "aws-compute-task",
+          "aws-compute-shutdown"
+        ]
+      },
+      {
+        "id": "aws-compute-scaling",
+        "pack": "aws-compute",
+        "label": "AWS Compute：ECSオートスケーリング",
+        "checks": [
+          "aws-compute-service-scale",
+          "aws-compute-deployment",
+          "aws-compute-task"
+        ]
+      },
+      {
+        "id": "aws-compute-deployment",
+        "pack": "aws-compute",
+        "label": "AWS Compute：ECSデプロイ・入替",
+        "checks": [
+          "aws-compute-deployment",
+          "aws-compute-shutdown",
+          "aws-compute-task"
+        ]
+      },
+      {
+        "id": "aws-compute-shutdown",
+        "pack": "aws-compute",
+        "label": "AWS Compute：ECS停止・Worker・再処理",
+        "checks": [
+          "aws-compute-shutdown",
+          "aws-compute-deployment"
+        ]
+      },
+      {
+        "id": "aws-compute-lambda-runtime",
+        "pack": "aws-compute",
+        "label": "AWS Compute：Lambda実行環境",
+        "checks": [
+          "aws-compute-lambda-runtime",
+          "aws-compute-lambda-concurrency"
+        ]
+      },
+      {
+        "id": "aws-compute-lambda-scale",
+        "pack": "aws-compute",
+        "label": "AWS Compute：Lambda同時実行・下流負荷",
+        "checks": [
+          "aws-compute-lambda-concurrency",
+          "aws-compute-lambda-runtime",
+          "aws-compute-lambda-events"
+        ]
+      },
+      {
+        "id": "aws-compute-lambda-events",
+        "pack": "aws-compute",
+        "label": "AWS Compute：Lambdaイベント・再試行",
+        "checks": [
+          "aws-compute-lambda-events",
+          "aws-compute-lambda-concurrency"
+        ]
+      },
+      {
+        "id": "aws-compute-ec2",
+        "pack": "aws-compute",
+        "label": "AWS Compute：EC2・ASG・インスタンス更新",
+        "checks": [
+          "aws-compute-ec2",
+          "aws-compute-selection"
+        ]
+      },
+      {
+        "id": "aws-compute-cost",
+        "pack": "aws-compute",
+        "label": "AWS Compute：Computeコスト・性能",
+        "checks": [
+          "aws-compute-cost",
+          "aws-compute-selection"
+        ]
       }
     ],
     "defaultDepth": "standard",
@@ -626,6 +795,8 @@ window.prReviewConfig = {
     "graphql",
     "aws",
     "aws-networking",
-    "aws-security"
+    "aws-security",
+    "aws-database",
+    "aws-compute"
   ]
 };

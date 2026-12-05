@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 共通の原則 | どのプロジェクトにも当てはまる正しさ・安全性・保守性・調べ方 | `principles.js`、`research.js` |
 | アーキテクチャ | 構成に応じて必要になる観点 | `distributed.js` |
-| 技術 | 言語・ライブラリ・ミドルウェアごとの落とし穴 | `go.js`、`gorm.js`、`mysql.js`、`graphql.js`、`aws.js`、`aws-networking.js`、`aws-security.js` |
+| 技術 | 言語・ライブラリ・ミドルウェアごとの落とし穴 | `go.js`、`gorm.js`、`mysql.js`、`graphql.js`、`aws.js`、`aws-networking.js`、`aws-security.js`、`aws-database.js`、`aws-compute.js` |
 | 業務ドメイン | 台帳・決済・ロボット制御など、業務の性質から来る観点 | まだない |
 
 プロジェクト固有の規約（AGENTS.md・ADR・PRD）はここに写さない。ツールの「プロジェクトの規約・参照する文書」欄でパスやURLを渡し、レビュー時にAIに読ませる。二重に管理すると、どちらかが古くなる。承認済みの決定を尊重するが、具体的な矛盾・安全性の問題・要件未達は指摘する。主目的に必須のパックは、その目的の間は解除できない。
@@ -50,3 +50,7 @@ AWS・CDKはアーキテクチャ全体を確認するパック、AWS Networking
 ## AWS Securityの使い方
 
 AWS SecurityはIAM・認証・認可・鍵・秘密・監査の詳細を扱う独立パック。AWS Networkingは通信の成立、AWS Securityは主体と操作の許可を確認する。両方を選んでも同じ指摘を重複報告しない。学習手順は [AWS Securityの読み解き方](aws-security-guide.md) を参照。
+
+## AWS DatabaseとAWS Computeの使い方
+
+DBの選択・性能・整合性はAWS Database、ECS/Lambda/EC2の実行・スケール・停止はAWS Computeを選ぶ。両方に関わる変更は同時に選び、下流の容量や接続予算を照合する。学習手順と計算例は [DBとComputeの因果関係](aws-database-compute-guide.md) を参照。一般のSQLやORM固有のレビューは既存パックを必要に応じて併用する。

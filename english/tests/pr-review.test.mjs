@@ -349,3 +349,48 @@ test('secret rotation review includes key access and running task behavior', asy
   assert.match(await ui.prompt(), /previous ciphertext and backup decryptability/);
   assert.equal(await ui.count(), 8);
 });
+
+test('database pack distinguishes pool ceilings, proxy connections and pinning', async () => {
+  const ui = await open('#packs=aws-database&types=aws-db-connections&stage=design');
+  assert.equal(await ui.pack('aws').isChecked(), false);
+  assert.equal(await ui.pack('aws-compute').isChecked(), false);
+  for (const id of ['aws-db-pool','aws-db-proxy','aws-db-capacity']) assert.equal(await ui.check(id).isChecked(), true);
+  assert.match(await ui.prompt(), /never infer pinning from high total connections alone/);
+  assert.match(await ui.prompt(), /deployment overlap, autoscaling, workers and migration tasks/);
+  await ui.tab.locator('#review-stage').selectOption('implementation');
+  assert.equal(await ui.check('aws-db-pool').isChecked(), true);
+  const restored = await open(await ui.hash());
+  assert.equal(await restored.prompt(), await ui.prompt());
+});
+
+test('DynamoDB design separates access patterns, index capacity and consistency', async () => {
+  const ui = await open('#packs=aws-database&types=aws-db-dynamo-design');
+  for (const id of ['aws-db-dynamo-keys','aws-db-dynamo-capacity','aws-db-dynamo-consistency']) assert.equal(await ui.check(id).isChecked(), true);
+  assert.match(await ui.prompt(), /GSI supports strongly consistent reads/);
+  assert.match(await ui.prompt(), /on-demand capacity removes hot partitions/);
+  assert.match(await ui.prompt(), /TTL cleanup from immediate logical expiry/);
+  assert.equal(await ui.count(), 8);
+});
+
+test('compute pack covers deployment overlap and graceful shutdown independently', async () => {
+  const ui = await open('#packs=aws-compute&types=aws-compute-deployment');
+  assert.equal(await ui.pack('aws-database').isChecked(), false);
+  assert.match(await ui.prompt(), /percentage rounding/);
+  assert.match(await ui.prompt(), /forced termination and duplicate processing/);
+  const details = ui.check('aws-compute-deployment').locator('xpath=ancestor::div[1]').locator('details.more');
+  await details.locator('summary').click();
+  assert.equal(await details.getByRole('link',{name:'ECSローリングデプロイ'}).getAttribute('href'),
+    'https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-ecs.html');
+});
+
+test('lambda concurrency and database checks can be combined without losing common checks', async () => {
+  const ui = await open('#packs=aws-compute,aws-database&types=aws-compute-lambda-scale,aws-db-connections');
+  assert.equal(await ui.check('aws-compute-lambda-concurrency').isChecked(), true);
+  assert.equal(await ui.check('aws-db-proxy').isChecked(), true);
+  assert.equal(await ui.check('why').isChecked(), true);
+  assert.match(await ui.prompt(), /reserved versus provisioned concurrency/);
+  assert.match(await ui.prompt(), /source-specific delivery/);
+  await ui.pack('aws-database').uncheck();
+  assert.equal(await ui.check('aws-db-proxy').count(), 0);
+  assert.equal(await ui.check('aws-compute-lambda-concurrency').isChecked(), true);
+});
