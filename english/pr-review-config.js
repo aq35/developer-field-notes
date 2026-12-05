@@ -7,9 +7,9 @@ window.prReviewConfig = {
     "designUrlLabel": "Design document or ADR",
     "contextHeading": "Context from the author (reason for the change, behavior to preserve, and what is out of scope)",
     "instructions": [
-      "Use the checks above to focus the review, and apply each one only where it is relevant to this change. Also report any other high-severity issue you find. Skip style-only issues and improvements unrelated to this change.",
+      "Use the checks above to focus the review, and apply each one only where it is relevant to this change. Always report material safety and other high-severity issues discovered, regardless of review depth or selected checks. Skip style-only issues and improvements unrelated to this change.",
       "Before reporting a finding, trace the affected code path (or, for a design review, the affected design decisions) and check whether existing validation, authorization, database constraints, or error handling already prevents the issue. Drop findings that turn out to be prevented or duplicated. Report a concern you could not confirm only if its impact would be high, and mark its basis as unverified.",
-      "Report up to {maxFindings} material findings, most important first, and report every high-severity finding even if that exceeds the limit. For each finding, give: severity; location (file and line, or the design section); the condition under which the issue occurs; its impact; whether it must be addressed before merging (before implementation, for a design review) or can be a follow-up; and the basis, stated as verified (from code, tests, or documentation you read), inferred, or unverified. Use high for issues that can corrupt data, expose data or access, cause an outage, or break existing clients; medium for incorrect behavior in limited cases or a significant maintenance cost; and low for everything else.",
+      "Report up to {maxFindings} material findings, most important first, and report every high-severity finding even if that exceeds the limit. For each finding, give: severity; location (file and line, or the design section); the condition under which the issue occurs; its impact; whether it must be addressed before merging (before implementation, for a design review) or can be a follow-up; and the basis, stated as verified (from code, tests, or documentation you read), inferred, or unverified. Use high for credible risks of physical harm, unsafe or unintended device actions, loss of safety controls, material financial loss, irreversible harmful side effects, data corruption, unauthorized access, outages, or breaking existing clients; medium for incorrect behavior in limited cases or a significant maintenance cost; and low for everything else.",
       "If no material issues are found, say so. State what you could not verify. Don't claim that you ran a test or reproduced a failure unless you did. If a missing requirement, constraint, or design decision blocks a conclusion, ask one focused question rather than guessing. Review only; don't edit files."
     ],
     "previousFindingsHeading": "Previous review findings",
@@ -24,7 +24,7 @@ window.prReviewConfig = {
         "instruction": "Write the review in English."
       }
     },
-    "conventionsHeading": "Project conventions and documents (read these first; where they conflict with the general checks below, follow them)"
+    "conventionsHeading": "Project conventions and documents (read the relevant sections first; respect approved decisions, but report concrete contradictions, safety risks, and unmet requirements rather than treating them as exceptions to review)"
   },
   "review": {
     "defaultGoal": "feature",
@@ -119,42 +119,51 @@ window.prReviewConfig = {
         "id": "schema",
         "label": "DBスキーマの変更（マイグレーション）",
         "checks": [
-          "mysql-migration",
-          "mysql-migration-unit",
+          "db-migration",
           "release-rollback"
         ],
         "designChecks": [
           "schema-access-design",
-          "mysql-migration",
+          "db-migration",
           "release-rollback"
+        ],
+        "technologyChecks": [
+          "mysql-migration",
+          "mysql-migration-unit"
         ]
       },
       {
         "id": "data",
         "label": "既存データの更新・移行",
         "checks": [
-          "mysql-backfill",
+          "db-migration",
           "retries"
+        ],
+        "technologyChecks": [
+          "mysql-backfill"
         ]
       },
       {
         "id": "writes",
         "label": "DBへの書き込み・更新処理",
         "checks": [
-          "gorm-writes",
-          "gorm-tx",
-          "concurrent-invariants"
-        ],
-        "designChecks": [
-          "gorm-tx",
+          "db-atomicity",
           "concurrent-invariants",
           "retries"
+        ],
+        "technologyChecks": [
+          "gorm-writes",
+          "gorm-tx"
         ]
       },
       {
         "id": "reads",
         "label": "一覧・検索などの読み取り",
         "checks": [
+          "db-read-cost",
+          "authz"
+        ],
+        "technologyChecks": [
           "mysql-query",
           "gorm-loading",
           "graphql-list"
@@ -164,7 +173,9 @@ window.prReviewConfig = {
         "id": "scale",
         "label": "件数・利用者数に比例する処理",
         "checks": [
-          "scale-growth",
+          "scale-growth"
+        ],
+        "technologyChecks": [
           "mysql-query-count"
         ]
       },
@@ -181,7 +192,9 @@ window.prReviewConfig = {
         "label": "外部API・メッセージ送信・非同期処理",
         "checks": [
           "retries",
-          "failure-modes",
+          "failure-modes"
+        ],
+        "technologyChecks": [
           "go-context"
         ]
       },
@@ -189,6 +202,9 @@ window.prReviewConfig = {
         "id": "resources",
         "label": "goroutine・DB接続・ファイルなどのリソース",
         "checks": [
+          "resource-lifecycle"
+        ],
+        "technologyChecks": [
           "go-concurrency",
           "go-resources"
         ]
@@ -200,7 +216,8 @@ window.prReviewConfig = {
           "graphql-schema",
           "graphql-resolver",
           "release-rollback"
-        ]
+        ],
+        "pack": "graphql"
       },
       {
         "id": "config",
@@ -296,6 +313,29 @@ window.prReviewConfig = {
           "research-reproducibility",
           "scale-growth"
         ]
+      },
+      {
+        "id": "state-machine",
+        "label": "状態遷移・業務上の不変条件",
+        "checks": [
+          "state-transitions",
+          "concurrent-invariants"
+        ]
+      },
+      {
+        "id": "responsibilities",
+        "label": "コンポーネント間の責任境界",
+        "checks": [
+          "responsibility-boundary"
+        ]
+      },
+      {
+        "id": "verification",
+        "label": "重要な検証・テストの検出能力",
+        "checks": [
+          "test-effectiveness",
+          "test-purpose"
+        ]
       }
     ],
     "defaultDepth": "standard",
@@ -325,5 +365,14 @@ window.prReviewConfig = {
       "technology": "技術",
       "domain": "業務ドメイン"
     }
-  }
+  },
+  "expectedPacks": [
+    "principles",
+    "distributed",
+    "research",
+    "go",
+    "gorm",
+    "mysql",
+    "graphql"
+  ]
 };

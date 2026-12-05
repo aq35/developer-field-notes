@@ -135,6 +135,42 @@
           "text": "Review comments affected by this change, including nearby comments left behind by a removal. Flag stale or misleading comments about removed behavior, changed business rules, or duplicated values that can drift from the authoritative implementation or specification. Keep comments that explain intent, constraints, or non-obvious contracts. Report only issues likely to mislead readers or cause maintenance errors.",
           "hint": "仕様変更や削除の近くにコメントがあるとき",
           "requiresDiff": true
+        },
+        {
+          "id": "db-migration",
+          "label": "DB共通：データ移行・互換性・復旧",
+          "hint": "スキーマ変更や既存データの移行をするとき",
+          "text": "For changed schemas or data migrations, check constraints, rollout order, compatibility with old and new versions, lock and capacity impact, interrupted or repeated migrations, and a realistic recovery or forward-fix plan. Verify assumptions against the actual database engine."
+        },
+        {
+          "id": "db-atomicity",
+          "label": "DB共通：書き込みの原子性・対象範囲",
+          "hint": "DBへの書き込みを変えるとき",
+          "text": "Identify the rows and invariants affected by each write. Check that required writes succeed or fail together, partial failures are recoverable, and concurrent requests cannot violate constraints. Verify the actual transaction and isolation guarantees."
+        },
+        {
+          "id": "db-read-cost",
+          "label": "DB共通：取得範囲・アクセスパターン",
+          "hint": "検索や一覧の取得を変えるとき",
+          "text": "Check that changed reads have appropriate filtering, bounded results, deterministic ordering where needed, and a viable access path at expected volume. Identify repeated queries or excessive data loading and verify engine-specific assumptions."
+        },
+        {
+          "id": "resource-lifecycle",
+          "label": "リソースの上限・所有者・解放",
+          "hint": "接続・ファイル・タスク・メモリなどを扱うとき",
+          "text": "Identify who owns each acquired resource, its lifetime and limit, and how it is released on success, error, cancellation and shutdown. Check that repeated failures or unbounded work cannot exhaust shared capacity."
+        },
+        {
+          "id": "state-transitions",
+          "label": "不変条件・状態遷移・復旧条件",
+          "hint": "状態変更やワークフローを設計・変更するとき",
+          "text": "Identify the invariants that must hold, allowed and forbidden transitions, terminal and unknown states, and recovery conditions. Trace representative failure and concurrent sequences and check which guard or constraint enforces each invariant."
+        },
+        {
+          "id": "responsibility-boundary",
+          "label": "判断・実行・観測・復旧の責任境界",
+          "hint": "複数のコンポーネントが業務を担うとき",
+          "text": "Identify which component owns decisions, execution, observed outcomes and recovery. Check that acknowledgements are not treated as completion, that responsibility is not missing or duplicated, and that the evidence supports the claimed guarantees."
         }
       ]
     },
@@ -168,6 +204,12 @@
           "text": "Check that each changed test makes its scenario and expected behavior clear through its name, setup, and assertions. Tie it to an acceptance criterion, an observable contract, or a specific regression. Flag assertions that would still pass if the intended behavior broke, or that would fail on an unrelated implementation change.",
           "hint": "テストを追加・変更したとき",
           "requiresDiff": true
+        },
+        {
+          "id": "test-effectiveness",
+          "label": "テストが不具合を検出できるか",
+          "hint": "重要な不変条件や回帰をテストするとき",
+          "text": "Check that tests exercise the real behavior under review, assert observable outcomes, and would fail if the relevant guard or invariant were broken. Where practical and safe, use a negative control or a targeted mutation in an isolated test environment; do not claim it was run unless verified."
         }
       ]
     }

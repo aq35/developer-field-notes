@@ -12,6 +12,14 @@ function loadReviewTool() {
     return;
   }
 
+  const expected = window.prReviewConfig.expectedPacks;
+  const loaded = window.prReviewPacks.map(pack => pack.id);
+  if (!Array.isArray(expected) || expected.length !== loaded.length ||
+      new Set(loaded).size !== loaded.length || expected.some(id => !loaded.includes(id))) {
+    loadError.textContent = 'レビュー観点の一部を読み込めませんでした。再読み込みしてください。';
+    loadError.hidden = false;
+    return;
+  }
   mountReviewTool(window.prReviewConfig, window.prReviewPacks);
 }
 
@@ -57,6 +65,8 @@ function mountReviewTool(config, packs) {
       const changeTypes = ref(shared.changeTypes);
       // Optional check packs; a goal can require some, such as research for investigations.
       const enabledPacks = ref(shared.packs ?? optionalPacks.filter(pack => pack.defaultEnabled).map(pack => pack.id));
+      const requiredPacks = computed(() => review.goals[goal.value].packs || []);
+      function isRequiredPack(id) { return requiredPacks.value.includes(id); }
       function enableGoalPacks() {
         enabledPacks.value = [...new Set([...enabledPacks.value, ...(review.goals[goal.value].packs || [])])];
       }
@@ -99,7 +109,8 @@ function mountReviewTool(config, packs) {
       }
 
       function typeChecks(type) {
-        return isDesign.value && type.designChecks ? type.designChecks : type.checks;
+        const common = isDesign.value && type.designChecks ? type.designChecks : type.checks;
+        return [...common, ...(type.technologyChecks || [])];
       }
 
       const automatic = computed(() => {
@@ -220,7 +231,7 @@ function mountReviewTool(config, packs) {
       }
 
       return {
-        version: config.version, review, wording, groups, packLayers, enabledPacks, visibleTypes, conventions, goal, stage, depth, language, changeTypes,
+        version: config.version, review, wording, groups, packLayers, enabledPacks, isRequiredPack, visibleTypes, conventions, goal, stage, depth, language, changeTypes,
         url, designUrl, context, previousFindings, output, status, notice, prompt, maxChecks, maxFindings,
         isAvailable, isSelected, isAutomatic, hintFor, toggle, selectedChecks, availableCount, activeChecks, tooMany,
         resetToRecommended, clearSelection, copyShareUrl, copyPrompt

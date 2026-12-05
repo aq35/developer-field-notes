@@ -34,6 +34,12 @@ for (const pack of packs) {
   }
 }
 
+const expected = config.expectedPacks;
+if (!Array.isArray(expected) || expected.length !== packIds.size ||
+    new Set(expected).size !== expected.length || expected.some(id => !packIds.has(id))) {
+  fail('expectedPacks must match every loaded pack exactly once.');
+}
+const packOf = new Map(packs.flatMap(pack => pack.groups.flatMap(group => group.checks.map(check => [check.id, pack]))));
 const groups = packs.flatMap(pack => pack.groups);
 const ids = new Set();
 for (const group of groups) {
@@ -80,9 +86,18 @@ for (const type of review.changeTypes) {
   if (type.pack && !packIds.has(type.pack)) fail(`Change type ${type.id} refers to unknown pack: ${type.pack}`);
   type.checks.forEach(checkId => known(`Change type ${type.id}`, checkId));
   (type.designChecks || []).forEach(checkId => known(`Change type ${type.id} (design)`, checkId));
+  (type.technologyChecks || []).forEach(checkId => {
+    known(`Change type ${type.id} (technology)`, checkId);
+    if (packOf.get(checkId)?.layer !== 'technology') fail(`Technology check ${checkId} is not in a technology pack.`);
+  });
+  if (!type.pack) {
+    for (const id of [...type.checks, ...(type.designChecks || [])]) {
+      if (!packOf.get(id)?.alwaysOn) fail(`Common change type ${type.id} depends on optional check ${id}; use technologyChecks or a pack-specific type.`);
+    }
+  }
 }
 
-// Choosing a goal and one change type should never exceed the recommended number of checks.
+// Common recommendations must fit the budget; optional technology checks may trigger the UI warning.
 const byId = new Map(groups.flatMap(group => group.checks).map(check => [check.id, check]));
 for (const [stageId, stage] of Object.entries(review.stages)) {
   const available = id => byId.has(id) && (!byId.get(id).requiresDiff || stage.hasDiff || byId.get(id).designText);
