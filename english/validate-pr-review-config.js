@@ -150,6 +150,13 @@ for (const [id, language] of Object.entries(prompt.languages)) {
   if (!language.label || !language.instruction) fail(`Language ${id} needs a label and an instruction.`);
 }
 
+// Use the same relationship builder as the page after the metadata checks pass.
+if (!html.includes('src="./review-graph.js"')) fail('pr-review.html does not load review-graph.js.');
+if (!errors.length) {
+  try { require('./review-graph.js')(config, packs); }
+  catch (error) { fail('Invalid review graph: ' + error.message); }
+}
+
 if (errors.length) {
   console.error(errors.join('\n'));
   process.exit(1);

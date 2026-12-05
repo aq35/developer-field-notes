@@ -37,12 +37,21 @@
     .domain-section { border-bottom: 1px solid #d7dfeb; padding-bottom: 14px; }
     .outside-packs { margin-top: 14px; padding-top: 12px; border-top: 1px solid #d7dfeb; }
     .scope-summary { font-size: .875rem; color: #485770; }
+    .graph-explorer { border: 1px solid #d7dfeb; border-radius: 10px; padding: 12px; }
+    .graph-links { display: grid; gap: 5px; margin: 8px 0; }
+    .graph-links button { text-align: left; background: white; color: #0055a5; border: 1px solid #d7dfeb; border-radius: 6px; padding: 7px 10px; font-weight: 400; overflow-wrap: anywhere; }
+    .graph-links button:hover { background: #edf6ff; }
+    .graph-kind { font-size: .75rem; color: #485770; display: block; }
+    .graph-node { margin-top: 12px; border-top: 1px solid #d7dfeb; padding-top: 12px; overflow-wrap: anywhere; }
+    .graph-node dl { font-size: .875rem; }
+    .graph-node dt { font-weight: 700; margin-top: 8px; }
+    .graph-node dd { margin-left: 0; }
     .badge { font-size: .75rem; font-weight: 700; color: #0055a5; background: #e3efff; border-radius: 6px; padding: 0 6px; margin-left: 6px; white-space: nowrap; }
     .version { font-size: .8125rem; color: #63718a; margin-top: 24px; }
     .mobile-copy { display: none; }
     .warning { color: #8a4b00; background: #fff6e5; border: 1px solid #f0c27a; border-radius: 8px; padding: 8px 12px; }
     input[type=checkbox] { width: 17px; height: 17px; margin: 4px 0 0; accent-color: #0062c4; }
-    input[type=url], select, textarea { width: 100%; display: block; margin-top: 6px; padding: 10px 12px; border: 1px solid #8996ab; border-radius: 8px; color: inherit; background: white; font: inherit; }
+    input[type=url], input[type=search], select, textarea { width: 100%; display: block; margin-top: 6px; padding: 10px 12px; border: 1px solid #8996ab; border-radius: 8px; color: inherit; background: white; font: inherit; }
     select {
       appearance: none;
       padding-right: 32px;
@@ -181,6 +190,45 @@
             </div>
           </div>
         </fieldset>
+        <details class="graph-explorer" id="graph-explorer">
+          <summary>関連情報をたどる・学習する</summary>
+          <p class="hint">領域・パック・レビュー観点・変更種別・目的・公式資料の関係を双方向にたどれます。無効なパックの観点も検索できます。探索してもレビュー設定は変わりません。</p>
+          <p class="hint">{{ graphSize }}項目・{{ graphEdgeCount }}関係（定義から自動生成）</p>
+          <label class="label" for="graph-search">関連情報の検索</label>
+          <input id="graph-search" type="search" v-model="graphQuery" placeholder="RDS Proxy、IAM、SQS など">
+          <p class="hint" role="status">{{ graphQuery.trim() ? '検索結果' : '領域から探す' }}：{{ graphMatches.length }}件<span v-if="graphMatches.length > graphResults.length">（先頭{{ graphResults.length }}件を表示。検索語で絞ってください）</span></p>
+          <div class="graph-links" id="graph-results">
+            <button v-for="item in graphResults" :key="item.key" type="button" :data-graph-node="item.key" @click="openGraphNode(item.key)">
+              <span class="graph-kind">{{ item.kindLabel }}</span>{{ item.label }}
+            </button>
+          </div>
+          <div v-if="graphCurrent" class="graph-node" id="graph-current">
+            <div class="selection-actions">
+              <button type="button" @click="backGraphNode" :disabled="!graphHistory.length">探索を1つ戻る</button>
+            </div>
+            <p class="graph-kind">{{ graphCurrent.kindLabel }}</p>
+            <h3 id="graph-current-title" aria-live="polite">{{ graphCurrent.label }}</h3>
+            <p v-if="graphCurrent.description">{{ graphCurrent.description }}</p>
+            <p v-if="graphCurrent.kind === 'pack' && graphCurrent.alwaysOn" class="hint">共通パック：領域を問わず利用できます。</p>
+            <p v-if="graphCurrent.url"><a :href="graphCurrent.url" target="_blank" rel="noopener noreferrer">公式資料を開く</a></p>
+            <dl v-if="graphCurrent.why || graphCurrent.instruction">
+              <template v-if="graphCurrent.why"><dt>なぜ</dt><dd>{{ graphCurrent.why }}</dd></template>
+              <template v-if="graphCurrent.how"><dt>確かめ方</dt><dd>{{ graphCurrent.how }}</dd></template>
+              <template v-if="graphCurrent.badExample"><dt>問題のある例</dt><dd>{{ graphCurrent.badExample }}</dd></template>
+              <template v-if="graphCurrent.goodExample"><dt>改善した例</dt><dd>{{ graphCurrent.goodExample }}</dd></template>
+              <template v-if="graphCurrent.instruction"><dt>レビュー英文（実装向け・基本文）</dt><dd lang="en">{{ graphCurrent.instruction }}</dd></template>
+            </dl>
+            <p v-if="!graphRelations.length" class="hint">関連項目はまだありません。</p>
+            <div v-for="relation in graphRelations" :key="relation.label">
+              <p class="layer-label">{{ relation.label }}（{{ relation.nodes.length }}件）</p>
+              <div class="graph-links">
+                <button v-for="item in relation.nodes" :key="item.key" type="button" :data-graph-node="item.key" @click="openGraphNode(item.key)">
+                  <span class="graph-kind">{{ item.kindLabel }}</span>{{ item.label }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </details>
         <fieldset>
           <legend>このPRに含まれる変更</legend>
           <p class="hint">当てはまるものを選ぶと、関係する観点が自動で選ばれます。手動で付け外しした観点は、目的や変更の種類を変えても保たれます。</p>
@@ -266,6 +314,7 @@
   <script src="./checks/aws-compute.js" defer></script>
   <script src="./checks/aws-messaging.js" defer></script>
   <script src="./checks/aws-observability.js" defer></script>
+  <script src="./review-graph.js" defer></script>
   <script src="./pr-review.js" defer></script>
 </body>
 </html>

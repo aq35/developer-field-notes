@@ -23,14 +23,21 @@ function loadReviewTool() {
     showLoadError('レビュー観点の一部を読み込めませんでした。再読み込みしてください。');
     return;
   }
-  mountReviewTool(window.prReviewConfig, window.prReviewPacks);
+  let graph;
+  try {
+    graph = window.createReviewGraph(window.prReviewConfig, window.prReviewPacks);
+  } catch (error) {
+    console.error('Review graph initialization failed', error);
+    showLoadError('レビュー観点の関係を読み込めませんでした。再読み込みしてください。');
+    return;
+  }
+  mountReviewTool(window.prReviewConfig, window.prReviewPacks, graph);
 }
 
-function mountReviewTool(config, packs) {
+function mountReviewTool(config, packs, graph) {
   const { computed, createApp, ref, watch } = Vue;
   const { review, prompt: wording } = config;
-  const allChecks = packs.flatMap(pack => pack.groups.flatMap(group => group.checks));
-  const packOf = new Map(packs.flatMap(pack => pack.groups.flatMap(group => group.checks.map(check => [check.id, pack.id]))));
+  const allChecks = graph.allChecks;
   const optionalPacks = packs.filter(pack => !pack.alwaysOn);
   const packIds = new Set(optionalPacks.map(pack => pack.id));
   const domainIds = new Set(Object.keys(review.domains));
@@ -80,7 +87,7 @@ function mountReviewTool(config, packs) {
 
       function matchesDomains(pack) {
         return selectedDomains.value.length === 0 ||
-          (review.packDomains[pack.id] || []).some(id => selectedDomains.value.includes(id));
+          graph.domainsForPack(pack.id).some(domain => selectedDomains.value.includes(domain.id));
       }
       const packLayers = computed(() => Object.entries(review.layers)
         .map(([id, label]) => ({ id, label, packs: optionalPacks.filter(pack => pack.layer === id && matchesDomains(pack)) }))
@@ -97,7 +104,30 @@ function mountReviewTool(config, packs) {
       }
       const canDisableOutside = computed(() => outsidePacks.value.some(pack => !isRequiredPack(pack.id)));
       function domainLabels(pack) {
-        return (review.packDomains[pack.id] || []).map(id => review.domains[id].label).join(' / ');
+        return graph.domainsForPack(pack.id).map(domain => domain.label).join(' / ');
+      }
+      // The explorer is a read-only view; it never changes review settings.
+      const graphQuery = ref('');
+      const graphCurrentKey = ref('');
+      const graphHistory = ref([]);
+      const graphMatches = computed(() => graph.search(graphQuery.value));
+      const graphResults = computed(() => graphMatches.value.slice(0, 20));
+      const graphCurrent = computed(() => graph.node(graphCurrentKey.value));
+      const graphRelations = computed(() => {
+        const groups = new Map();
+        for (const edge of graph.neighbors(graphCurrentKey.value)) {
+          if (!groups.has(edge.label)) groups.set(edge.label, []);
+          groups.get(edge.label).push(edge.node);
+        }
+        return [...groups].map(([label, nodes]) => ({ label, nodes }));
+      });
+      function openGraphNode(k) {
+        if (!graph.node(k) || k === graphCurrentKey.value) return;
+        graphHistory.value.push(graphCurrentKey.value);
+        graphCurrentKey.value = k;
+      }
+      function backGraphNode() {
+        if (graphHistory.value.length) graphCurrentKey.value = graphHistory.value.pop();
       }
       const conventions = ref('');
       // Manual choices are kept apart from the automatic ones, so changing the goal,
@@ -120,7 +150,7 @@ function mountReviewTool(config, packs) {
       }
 
       function isAvailable(check) {
-        return isPackEnabled(packOf.get(check.id)) && (!check.requiresDiff || !isDesign.value || Boolean(check.designText));
+        return isPackEnabled(graph.packForCheck(check.id).id) && (!check.requiresDiff || !isDesign.value || Boolean(check.designText));
       }
 
       const groups = computed(() => packs.filter(pack => isPackEnabled(pack.id)).flatMap(pack => pack.groups));
@@ -136,8 +166,7 @@ function mountReviewTool(config, packs) {
       }
 
       function typeChecks(type) {
-        const common = isDesign.value && type.designChecks ? type.designChecks : type.checks;
-        return [...common, ...(type.technologyChecks || [])];
+        return graph.recommendationsForChange(type.id, isDesign.value);
       }
 
       const automatic = computed(() => {
@@ -261,6 +290,8 @@ function mountReviewTool(config, packs) {
       return {
         version: config.version, review, wording, groups, packLayers, enabledPacks, isRequiredPack, visibleTypes, conventions, goal, stage, depth, language, changeTypes,
         domains, selectedDomains, outsidePacks, enabledPackCount, matchingPackCount, showAllDomains, disableOutsidePacks, canDisableOutside, domainLabels,
+        graphQuery, graphResults, graphMatches, graphCurrent, graphRelations, graphHistory, openGraphNode, backGraphNode,
+        graphSize: graph.size, graphEdgeCount: graph.edgeCount,
         url, designUrl, context, previousFindings, output, status, notice, prompt, maxChecks, maxFindings,
         isAvailable, isSelected, isAutomatic, hintFor, toggle, selectedChecks, availableCount, activeChecks, tooMany,
         resetToRecommended, clearSelection, copyShareUrl, copyPrompt
