@@ -27,7 +27,8 @@ async function open(hash = '') {
     count: async () => Number((await tab.locator('.count').textContent()).match(/\d+/)[0]),
     check: id => tab.locator(`input[type=checkbox][data-check="${id}"]`),
     type: label => tab.getByLabel(label, { exact: true }),
-    hash: () => tab.evaluate(() => location.hash)
+    hash: () => tab.evaluate(() => location.hash),
+    pack: id => tab.locator(`input[type=checkbox][data-pack="${id}"]`)
   };
 }
 
@@ -97,8 +98,9 @@ test('the shared URL restores selections without PR links or free text', async (
   await ui.check('why').uncheck();
   await ui.tab.locator('#pr-url').fill('https://github.com/example/private/pull/1');
   await ui.tab.locator('#context').fill('secret context');
+  await ui.tab.locator('#conventions').fill('internal/AGENTS.md');
   const hash = await ui.hash();
-  assert.doesNotMatch(hash, /example|secret/);
+  assert.doesNotMatch(hash, /example|secret|AGENTS/);
 
   const restored = await open(hash);
   assert.equal(await restored.tab.locator('#review-goal').inputValue(), 'bugfix');
@@ -106,8 +108,9 @@ test('the shared URL restores selections without PR links or free text', async (
   assert.equal(await restored.check('layering').isChecked(), true);
   assert.equal(await restored.check('why').isChecked(), false);
   assert.equal(await restored.prompt(), await ui.prompt().then(text => text
-    .replace('Please review this backend pull request: https://github.com/example/private/pull/1', 'Please review this backend change.')
-    .replace(/\n\nContext from the author[^\n]*\nsecret context/, '')));
+    .replace('Please review this pull request: https://github.com/example/private/pull/1', 'Please review this change.')
+    .replace(/\n\nContext from the author[^\n]*\nsecret context/, '')
+    .replace(/\n\nProject conventions[^\n]*\ninternal\/AGENTS\.md/, '')));
 });
 
 test('older shared URLs that list every check still work', async () => {
@@ -140,4 +143,46 @@ test('warns when too many checks are selected', async () => {
   for (const label of ['DBへの書き込み・更新処理', '一覧・検索などの読み取り']) await ui.type(label).check();
   assert.ok(await ui.count() > 8);
   assert.equal(await ui.tab.locator('.warning').count(), 1);
+});
+
+test('optional packs show their checks and change types only when enabled', async () => {
+  const ui = await open();
+  assert.equal(await ui.check('dist-unknown-outcome').count(), 0);
+  assert.equal(await ui.type('外部への副作用（決済・メール・機器の操作）').count(), 0);
+  await ui.pack('distributed').check();
+  await ui.type('外部への副作用（決済・メール・機器の操作）').check();
+  assert.equal(await ui.check('dist-unknown-outcome').isChecked(), true);
+  assert.match(await ui.prompt(), /Distributed systems:\n- Where the change triggers a side effect/);
+  await ui.pack('distributed').uncheck();
+  assert.doesNotMatch(await ui.prompt(), /Distributed systems/);
+  await ui.pack('gorm').uncheck();
+  assert.equal(await ui.check('gorm-tx').count(), 0);
+  assert.match(await ui.hash(), /packs=go,mysql,graphql(&|$)/);
+});
+
+test('the research goal turns on the research pack and recommends its checks', async () => {
+  const ui = await open();
+  await ui.tab.locator('#review-goal').selectOption('research');
+  assert.equal(await ui.pack('research').isChecked(), true);
+  assert.equal(await ui.count(), 5);
+  assert.match(await ui.prompt(), /review of a technical investigation/);
+  assert.match(await ui.prompt(), /Investigation and experiments:/);
+  await ui.tab.locator('#review-stage').selectOption('design');
+  assert.match(await ui.prompt(), /Review the investigation plan or report/);
+  assert.doesNotMatch(await ui.prompt(), /each acceptance criterion will be verified/);
+});
+
+test('project conventions go into the prompt ahead of the checks', async () => {
+  const ui = await open();
+  await ui.tab.locator('#conventions').fill('AGENTS.md');
+  const prompt = await ui.prompt();
+  assert.ok(prompt.indexOf('Project conventions and documents') < prompt.indexOf('Design and PR scope:'));
+  assert.match(prompt, /where they conflict with the general checks below, follow them\):\nAGENTS\.md/);
+});
+
+test('checks with explanations show why and how to check them', async () => {
+  const ui = await open('#packs=distributed&add=dist-ordering');
+  const details = ui.check('dist-ordering').locator('xpath=ancestor::div[1]').locator('details.more');
+  await details.locator('summary').click();
+  assert.match(await details.textContent(), /古いバージョンのイベントは捨てる/);
 });
