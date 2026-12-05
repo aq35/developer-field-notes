@@ -21,7 +21,12 @@
     .choices { display: grid; gap: 8px; margin-top: 8px; }
     .choice { display: flex; align-items: start; gap: 10px; padding: 9px 12px; border: 1px solid #d7dfeb; border-radius: 10px; cursor: pointer; }
     .choice:has(:checked) { background: #edf6ff; border-color: #6ea8e5; }
-    .group-choice { display: flex; align-items: start; gap: 10px; margin-top: 8px; font-weight: 700; cursor: pointer; }
+    .choice-text { display: grid; }
+    .choice-hint { font-size: .8125rem; color: #5a6880; }
+    .choice.unavailable { cursor: default; background: #f4f6fa; color: #63718a; }
+    .types { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-top: 8px; }
+    .count { font-weight: 700; }
+    .warning { color: #8a4b00; background: #fff6e5; border: 1px solid #f0c27a; border-radius: 8px; padding: 8px 12px; }
     input[type=checkbox] { width: 17px; height: 17px; margin: 4px 0 0; accent-color: #0062c4; }
     input[type=url], select, textarea { width: 100%; display: block; margin-top: 6px; padding: 10px 12px; border: 1px solid #8996ab; border-radius: 8px; color: inherit; background: white; font: inherit; }
     select {
@@ -55,7 +60,7 @@
   <noscript>このツールを使うには JavaScript を有効にしてください。</noscript>
   <main>
     <h1>バックエンドのPRレビュー依頼</h1>
-    <p>詳細設計と実装を確認する観点を選び、AIに貼り付ける英文を作成します。</p>
+    <p>PRの目的・段階・変更内容から観点を選び、AIに貼り付ける英文を作成します。</p>
     <p id="load-error" hidden role="alert"></p>
     <div id="app" class="grid" v-cloak>
       <section class="panel stack" aria-labelledby="settings">
@@ -75,6 +80,12 @@
             <p class="hint" id="stage-hint">{{ review.stages[stage].hint }}</p>
           </div>
           <div>
+            <label class="label" for="response-language">AIの回答の言語</label>
+            <select id="response-language" v-model="language">
+              <option v-for="(option, id) in wording.languages" :key="id" :value="id">{{ option.label }}</option>
+            </select>
+          </div>
+          <div>
             <label class="label" for="pr-url">PRのURL（任意）</label>
             <input id="pr-url" type="url" v-model="url" placeholder="https://github.com/owner/repo/pull/123">
           </div>
@@ -87,43 +98,49 @@
             <p class="hint" id="context-hint">差分や設計書から読み取れない前提を短く添えます。入力文はそのまま依頼に入ります。</p>
             <textarea id="context" rows="3" v-model="context" aria-describedby="context-hint"></textarea>
           </div>
-        </div>
-        <div class="selection-actions" role="group" aria-label="レビュー観点の一括操作">
-          <button type="button" @click="selectAll" :disabled="selected.length === allChecks.length">すべて選択</button>
-          <button type="button" @click="clearSelection" :disabled="selected.length === 0">すべて解除</button>
+          <div v-if="stage === 'rereview'">
+            <label class="label" for="previous-findings">前回の指摘</label>
+            <p class="hint" id="previous-hint">解消されたか確認したい指摘を貼り付けます。別の会話で頼むときは必須です。</p>
+            <textarea id="previous-findings" rows="4" v-model="previousFindings" aria-describedby="previous-hint"></textarea>
+          </div>
         </div>
         <fieldset>
-          <legend>{{ design.label }}</legend>
-          <label class="group-choice">
-            <input type="checkbox" :checked="design.checks.length > 0 && selectedChecks(design).length === design.checks.length"
-              :indeterminate.prop="isPartiallySelected(design)" :disabled="!design.checks.length"
-              :aria-label="design.label + 'をまとめてチェック'" @change="setGroupSelection(design, $event.target.checked)">
-            このカテゴリをまとめてチェック
-          </label>
-          <div class="choices">
-            <label class="choice" v-for="option in design.checks" :key="option.id">
-              <input type="checkbox" :value="option.id" v-model="selected">
-              {{ option.label }}
+          <legend>このPRに含まれる変更</legend>
+          <p class="hint">当てはまるものを選ぶと、関係する観点が自動で選ばれます。</p>
+          <div class="types">
+            <label class="choice" v-for="type in review.changeTypes" :key="type.id">
+              <input type="checkbox" :value="type.id" v-model="changeTypes">
+              {{ type.label }}
             </label>
           </div>
         </fieldset>
-        <details v-for="group in implementation" :key="group.label">
-          <summary>{{ group.label }}（{{ selectedChecks(group).length }}/{{ group.checks.length }}件選択）</summary>
-          <fieldset :aria-label="group.label">
-            <label class="group-choice">
-              <input type="checkbox" :checked="group.checks.length > 0 && selectedChecks(group).length === group.checks.length"
-                :indeterminate.prop="isPartiallySelected(group)" :disabled="!group.checks.length"
-                :aria-label="group.label + 'をまとめてチェック'" @change="setGroupSelection(group, $event.target.checked)">
-              このカテゴリをまとめてチェック
-            </label>
-            <div class="choices">
-              <label class="choice" v-for="option in group.checks" :key="option.id">
-                <input type="checkbox" :value="option.id" v-model="selected">
-                {{ option.label }}
-              </label>
-            </div>
-          </fieldset>
-        </details>
+        <div class="stack" role="status">
+          <p><span class="count">選択中の観点：{{ activeChecks.length }}件</span>（目安は{{ maxChecks }}件まで）</p>
+          <p class="warning" v-if="tooMany">観点が多いと、AIの指摘が浅くなったり重複したりします。今回のPRに特に関係するものに絞ってください。</p>
+          <p class="hint" v-if="notice">{{ notice }}</p>
+        </div>
+        <div class="selection-actions" role="group" aria-label="レビュー観点の一括操作">
+          <button type="button" @click="applyRecommendation('おすすめの観点に戻しました。')">おすすめに戻す</button>
+          <button type="button" @click="copyShareUrl">この設定のURLをコピー</button>
+          <button type="button" @click="clearSelection" :disabled="selected.length === 0 && changeTypes.length === 0">すべて解除</button>
+        </div>
+        <template v-for="(group, index) in [design, ...implementation]" :key="group.label">
+          <component :is="index === 0 ? 'div' : 'details'" :open="index === 0 || selectedChecks(group).length > 0 || undefined">
+            <summary v-if="index > 0">{{ group.label }}（{{ selectedChecks(group).length }}/{{ availableCount(group) }}件選択）</summary>
+            <fieldset :aria-label="group.label">
+              <legend v-if="index === 0">{{ group.label }}</legend>
+              <div class="choices">
+                <label class="choice" :class="{ unavailable: !isAvailable(option) }" v-for="option in group.checks" :key="option.id">
+                  <input type="checkbox" :value="option.id" v-model="selected" :disabled="!isAvailable(option)">
+                  <span class="choice-text">
+                    <span>{{ option.label }}</span>
+                    <span class="choice-hint">{{ isAvailable(option) ? option.hint : '差分を見るレビュー段階で選べます' }}</span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+          </component>
+        </template>
       </section>
       <section class="panel preview-panel" aria-labelledby="preview">
         <div class="heading">
@@ -136,7 +153,7 @@
       </section>
     </div>
   </main>
-  <script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js" integrity="sha384-W/1Fp/LgAYO/oTn9Gs+PbeWuMuq1eQCnUMPCeg8POmMYchhzxctjEqtbiCIxDOON" crossorigin="anonymous" defer></script>
   <script src="./pr-review-config.js" defer></script>
   <script src="./pr-review.js" defer></script>
 </body>
