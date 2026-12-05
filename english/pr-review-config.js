@@ -499,6 +499,93 @@ window.prReviewConfig = {
           "aws-net-routes",
           "aws-net-sg"
         ]
+      },
+      {
+        "id": "aws-sec-iam",
+        "pack": "aws-security",
+        "label": "AWS Security：IAMポリシー・実効権限",
+        "checks": [
+          "aws-sec-evaluation",
+          "aws-sec-least-privilege"
+        ]
+      },
+      {
+        "id": "aws-sec-trust",
+        "pack": "aws-security",
+        "label": "AWS Security：STS・OIDC・信頼ポリシー",
+        "checks": [
+          "aws-sec-trust",
+          "aws-sec-evaluation",
+          "aws-sec-least-privilege"
+        ]
+      },
+      {
+        "id": "aws-sec-login",
+        "pack": "aws-security",
+        "label": "AWS Security：Cognito・OAuth・ログイン",
+        "checks": [
+          "aws-sec-cognito-login",
+          "aws-sec-jwt",
+          "aws-sec-authz"
+        ]
+      },
+      {
+        "id": "aws-sec-authorization",
+        "pack": "aws-security",
+        "label": "AWS Security：JWT・認可・テナント境界",
+        "checks": [
+          "aws-sec-jwt",
+          "aws-sec-authz",
+          "aws-sec-service-boundary"
+        ]
+      },
+      {
+        "id": "aws-sec-internal",
+        "pack": "aws-security",
+        "label": "AWS Security：サービス間認証・エッジ境界",
+        "checks": [
+          "aws-sec-service-boundary",
+          "aws-sec-trust",
+          "aws-sec-authz"
+        ]
+      },
+      {
+        "id": "aws-sec-encryption",
+        "pack": "aws-security",
+        "label": "AWS Security：KMS・暗号化・データ保護",
+        "checks": [
+          "aws-sec-kms",
+          "aws-sec-data"
+        ]
+      },
+      {
+        "id": "aws-sec-secrets",
+        "pack": "aws-security",
+        "label": "AWS Security：Secrets Manager・ローテーション",
+        "checks": [
+          "aws-sec-secrets",
+          "aws-sec-kms",
+          "aws-sec-least-privilege"
+        ]
+      },
+      {
+        "id": "aws-sec-public",
+        "pack": "aws-security",
+        "label": "AWS Security：WAF・公開API・防御",
+        "checks": [
+          "aws-sec-edge",
+          "aws-sec-service-boundary",
+          "aws-sec-authz"
+        ]
+      },
+      {
+        "id": "aws-sec-audit",
+        "pack": "aws-security",
+        "label": "AWS Security：監査・検知・インシデント対応",
+        "checks": [
+          "aws-sec-audit",
+          "aws-sec-evaluation"
+        ]
       }
     ],
     "defaultDepth": "standard",
@@ -538,6 +625,7 @@ window.prReviewConfig = {
     "mysql",
     "graphql",
     "aws",
-    "aws-networking"
+    "aws-networking",
+    "aws-security"
   ]
 };

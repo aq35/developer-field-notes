@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 共通の原則 | どのプロジェクトにも当てはまる正しさ・安全性・保守性・調べ方 | `principles.js`、`research.js` |
 | アーキテクチャ | 構成に応じて必要になる観点 | `distributed.js` |
-| 技術 | 言語・ライブラリ・ミドルウェアごとの落とし穴 | `go.js`、`gorm.js`、`mysql.js`、`graphql.js`、`aws.js`、`aws-networking.js` |
+| 技術 | 言語・ライブラリ・ミドルウェアごとの落とし穴 | `go.js`、`gorm.js`、`mysql.js`、`graphql.js`、`aws.js`、`aws-networking.js`、`aws-security.js` |
 | 業務ドメイン | 台帳・決済・ロボット制御など、業務の性質から来る観点 | まだない |
 
 プロジェクト固有の規約（AGENTS.md・ADR・PRD）はここに写さない。ツールの「プロジェクトの規約・参照する文書」欄でパスやURLを渡し、レビュー時にAIに読ませる。二重に管理すると、どちらかが古くなる。承認済みの決定を尊重するが、具体的な矛盾・安全性の問題・要件未達は指摘する。主目的に必須のパックは、その目的の間は解除できない。
@@ -46,3 +46,7 @@
 ## AWS Networkingの使い方
 
 AWS・CDKはアーキテクチャ全体を確認するパック、AWS Networkingは通信経路を深掘りする独立パック。ネットワーク変更だけなら後者のみを選択できる。両方を選んだ場合も同じ指摘は重複報告しない。詳細な学習手順は [AWS Networkingの読み解き方](aws-networking-guide.md) を参照。
+
+## AWS Securityの使い方
+
+AWS SecurityはIAM・認証・認可・鍵・秘密・監査の詳細を扱う独立パック。AWS Networkingは通信の成立、AWS Securityは主体と操作の許可を確認する。両方を選んでも同じ指摘を重複報告しない。学習手順は [AWS Securityの読み解き方](aws-security-guide.md) を参照。

@@ -312,3 +312,40 @@ test('networking checks include learning links and distinguish evidence layers',
   assert.equal(await details.getByRole('link',{name:'Reachability Analyzer'}).getAttribute('href'),
     'https://docs.aws.amazon.com/vpc/latest/userguide/reachability-analyzer.html');
 });
+
+test('security pack independently selects IAM evaluation and privilege checks', async () => {
+  const ui = await open('#packs=aws-security&types=aws-sec-trust&stage=design');
+  assert.equal(await ui.pack('aws').isChecked(), false);
+  assert.equal(await ui.pack('aws-networking').isChecked(), false);
+  for (const id of ['aws-sec-trust','aws-sec-evaluation','aws-sec-least-privilege']) {
+    assert.equal(await ui.check(id).isChecked(), true);
+  }
+  assert.match(await ui.prompt(), /resource grants to users or sessions/);
+  assert.match(await ui.prompt(), /matching environment claim alone is not proof/);
+  await ui.tab.locator('#review-stage').selectOption('implementation');
+  const restored = await open(await ui.hash());
+  assert.equal(await restored.prompt(), await ui.prompt());
+  await ui.pack('aws-security').uncheck();
+  assert.equal(await ui.check('aws-sec-trust').count(), 0);
+  assert.doesNotMatch(await ui.prompt(), /AWS security:/);
+});
+
+test('security distinguishes token validation, business authorization and workload identity', async () => {
+  const ui = await open('#packs=aws-security&types=aws-sec-authorization');
+  const prompt = await ui.prompt();
+  assert.match(prompt, /offline JWT verification alone cannot detect all revoked tokens/);
+  assert.match(prompt, /tenant or ownership boundary/);
+  assert.match(prompt, /delegated identity and workload identity separately/);
+  const details = ui.check('aws-sec-jwt').locator('xpath=ancestor::div[1]').locator('details.more');
+  await details.locator('summary').click();
+  assert.equal(await details.getByRole('link',{name:'Cognito JWTの検証'}).getAttribute('href'),
+    'https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-verifying-a-jwt.html');
+});
+
+test('secret rotation review includes key access and running task behavior', async () => {
+  const ui = await open('#packs=aws-security&types=aws-sec-secrets');
+  for (const id of ['aws-sec-secrets','aws-sec-kms','aws-sec-least-privilege']) assert.equal(await ui.check(id).isChecked(), true);
+  assert.match(await ui.prompt(), /startup-time environment injection from runtime retrieval/);
+  assert.match(await ui.prompt(), /previous ciphertext and backup decryptability/);
+  assert.equal(await ui.count(), 8);
+});
