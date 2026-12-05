@@ -1,14 +1,18 @@
 function loadReviewTool() {
   const loadError = document.getElementById('load-error');
-  if (!window.Vue) {
-    loadError.textContent = 'Vueを読み込めませんでした。ネット接続を確認して再読み込みしてください。';
+  function showLoadError(message) {
+    // Do not leave an unmounted form visible or usable on a partial load.
+    document.getElementById('app').remove();
+    loadError.textContent = message;
     loadError.hidden = false;
+  }
+  if (!window.Vue) {
+    showLoadError('Vueを読み込めませんでした。ネット接続を確認して再読み込みしてください。');
     return;
   }
 
   if (!window.prReviewConfig || !window.prReviewPacks?.length) {
-    loadError.textContent = 'レビュー観点を読み込めませんでした。pr-review-config.js と checks フォルダがHTMLと同じ場所にあるか確認してください。';
-    loadError.hidden = false;
+    showLoadError('レビュー観点を読み込めませんでした。pr-review-config.js と checks フォルダがHTMLと同じ場所にあるか確認してください。');
     return;
   }
 
@@ -16,8 +20,7 @@ function loadReviewTool() {
   const loaded = window.prReviewPacks.map(pack => pack.id);
   if (!Array.isArray(expected) || expected.length !== loaded.length ||
       new Set(loaded).size !== loaded.length || expected.some(id => !loaded.includes(id))) {
-    loadError.textContent = 'レビュー観点の一部を読み込めませんでした。再読み込みしてください。';
-    loadError.hidden = false;
+    showLoadError('レビュー観点の一部を読み込めませんでした。再読み込みしてください。');
     return;
   }
   mountReviewTool(window.prReviewConfig, window.prReviewPacks);
