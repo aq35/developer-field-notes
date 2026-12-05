@@ -1,0 +1,25 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+}
+
+body { margin: 0; line-height: 1.6; }
+main { max-width: 44rem; margin: auto; padding: 2rem 1rem; }
+h1 { line-height: 1.25; }
+label, input { display: block; }
+input, button { font: inherit; padding: .45rem .7rem; }
+input { box-sizing: border-box; width: 100%; margin: .35rem 0 1.25rem; }
+article { border: 1px solid GrayText; border-radius: .6rem; padding: 1rem; margin: 1rem 0; }
+h2 { font-size: 1.15rem; margin: 0; }
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: color-mix(in srgb, CanvasText 7%, Canvas);
+  padding: .8rem;
+  border-radius: .35rem;
+  font-size: 1rem;
+}
+.actions { display: flex; gap: 1rem; align-items: center; }
+button { cursor: pointer; }
+#status { position: fixed; bottom: 1rem; inset-inline-end: 1rem; max-width: calc(100% - 4rem); }
+#status:not(:empty) { padding: .5rem .8rem; background: Canvas; border: 1px solid GrayText; border-radius: .35rem; }

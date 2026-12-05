@@ -1,4 +1,4 @@
-// Browser tests for the PR review tool. Run: node --test english/tests/pr-review.test.mjs
+// Browser tests for the PR review tool. Run: node --test tools/pr-review/tests/pr-review.test.mjs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';

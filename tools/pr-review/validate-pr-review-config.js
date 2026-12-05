@@ -1,5 +1,5 @@
 // Checks pr-review-config.js and the check packs for mistakes the page would otherwise ignore silently.
-// Run: node english/validate-pr-review-config.js
+// Run: node tools/pr-review/validate-pr-review-config.js
 const fs = require('fs');
 const path = require('path');
 global.window = {};
