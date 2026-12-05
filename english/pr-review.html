@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PRレビュー依頼 | Developer Field Notes</title>
+  <title>レビュー依頼 | Developer Field Notes</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; background: #f4f6fa; color: #162033; font: 1rem/1.55 system-ui, sans-serif; }
@@ -26,6 +26,13 @@
     .choice.unavailable { cursor: default; background: #f4f6fa; color: #63718a; }
     .types { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-top: 8px; }
     .count { font-weight: 700; }
+    .more { margin: 4px 0 0 39px; border: 0; padding: 0; font-size: .875rem; }
+    .more summary { font-weight: 400; color: #0055a5; }
+    .more dl { margin: 6px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; }
+    .more dt { font-weight: 700; color: #485770; }
+    .more dd { margin: 0; }
+    .layer { margin-top: 10px; }
+    .layer-label { font-size: .875rem; font-weight: 700; color: #485770; }
     .badge { font-size: .75rem; font-weight: 700; color: #0055a5; background: #e3efff; border-radius: 6px; padding: 0 6px; margin-left: 6px; white-space: nowrap; }
     .version { font-size: .8125rem; color: #63718a; margin-top: 24px; }
     .mobile-copy { display: none; }
@@ -65,7 +72,7 @@
   <header class="bar">Developer Field Notes</header>
   <noscript>このツールを使うには JavaScript を有効にしてください。</noscript>
   <main>
-    <h1>バックエンドのPRレビュー依頼</h1>
+    <h1>PR・設計・技術調査のレビュー依頼</h1>
     <p>PRの目的・段階・変更内容から観点を選び、AIに貼り付ける英文を作成します。</p>
     <p id="load-error" hidden role="alert"></p>
     <div id="app" class="grid" v-cloak>
@@ -111,6 +118,11 @@
             <p class="hint" id="context-hint">差分や設計書から読み取れない前提を短く添えます。入力文はそのまま依頼に入ります。社外のAIに業務の情報を渡す前に、所属先のルールで許されているか確認してください。</p>
             <textarea id="context" rows="3" v-model="context" aria-describedby="context-hint"></textarea>
           </div>
+          <div>
+            <label class="label" for="conventions">プロジェクトの規約・参照する文書（任意）</label>
+            <p class="hint" id="conventions-hint">AGENTS.md・ADR・PRDなど、レビューで守ってほしい規約のパスやURLを1行に1つ書きます。ここに書いた規約は、一般的な観点より優先されます。</p>
+            <textarea id="conventions" rows="2" v-model="conventions" aria-describedby="conventions-hint" placeholder="AGENTS.md&#10;docs/adr/0003-command-delivery.md"></textarea>
+          </div>
           <div v-if="stage === 'rereview'">
             <label class="label" for="previous-findings">前回の指摘</label>
             <p class="hint" id="previous-hint">解消されたか確認したい指摘を貼り付けます。別の会話で頼むときは必須です。</p>
@@ -118,10 +130,26 @@
           </div>
         </div>
         <fieldset>
+          <legend>対象の技術・領域</legend>
+          <p class="hint">選んだ領域の観点と変更の種類だけを表示します。共通の観点は常に表示します。</p>
+          <div class="layer" v-for="layer in packLayers" :key="layer.id">
+            <div class="layer-label">{{ layer.label }}</div>
+            <div class="types">
+              <label class="choice" v-for="pack in layer.packs" :key="pack.id">
+                <input type="checkbox" :data-pack="pack.id" :value="pack.id" v-model="enabledPacks">
+                <span class="choice-text">
+                  <span>{{ pack.label }}</span>
+                  <span class="choice-hint">{{ pack.description }}</span>
+                </span>
+              </label>
+            </div>
+          </div>
+        </fieldset>
+        <fieldset>
           <legend>このPRに含まれる変更</legend>
           <p class="hint">当てはまるものを選ぶと、関係する観点が自動で選ばれます。手動で付け外しした観点は、目的や変更の種類を変えても保たれます。</p>
           <div class="types">
-            <label class="choice" v-for="type in review.changeTypes" :key="type.id">
+            <label class="choice" v-for="type in visibleTypes" :key="type.id">
               <input type="checkbox" :value="type.id" v-model="changeTypes">
               {{ type.label }}
             </label>
@@ -137,19 +165,30 @@
           <button type="button" @click="copyShareUrl">この設定のURLをコピー</button>
           <button type="button" @click="clearSelection" :disabled="activeChecks.length === 0 && changeTypes.length === 0">すべて解除</button>
         </div>
-        <template v-for="(group, index) in [design, ...implementation]" :key="group.label">
+        <template v-for="(group, index) in groups" :key="group.label">
           <component :is="index === 0 ? 'div' : 'details'" :open="index === 0 || selectedChecks(group).length > 0 || undefined">
             <summary v-if="index > 0">{{ group.label }}（{{ selectedChecks(group).length }}/{{ availableCount(group) }}件選択）</summary>
             <fieldset :aria-label="group.label">
               <legend v-if="index === 0">{{ group.label }}</legend>
               <div class="choices">
-                <label class="choice" :class="{ unavailable: !isAvailable(option) }" v-for="option in group.checks" :key="option.id">
-                  <input type="checkbox" :data-check="option.id" :checked="isSelected(option)" :disabled="!isAvailable(option)" @change="toggle(option, $event.target.checked)">
-                  <span class="choice-text">
-                    <span>{{ option.label }}<span class="badge" v-if="isAutomatic(option)">おすすめ</span></span>
-                    <span class="choice-hint">{{ hintFor(option) }}</span>
-                  </span>
-                </label>
+                <div v-for="option in group.checks" :key="option.id">
+                  <label class="choice" :class="{ unavailable: !isAvailable(option) }">
+                    <input type="checkbox" :data-check="option.id" :checked="isSelected(option)" :disabled="!isAvailable(option)" @change="toggle(option, $event.target.checked)">
+                    <span class="choice-text">
+                      <span>{{ option.label }}<span class="badge" v-if="isAutomatic(option)">おすすめ</span></span>
+                      <span class="choice-hint">{{ hintFor(option) }}</span>
+                    </span>
+                  </label>
+                  <details class="more" v-if="option.why">
+                    <summary>なぜ・どう確かめるか</summary>
+                    <dl>
+                      <dt>なぜ</dt><dd>{{ option.why }}</dd>
+                      <dt>確かめ方</dt><dd>{{ option.how }}</dd>
+                      <dt>問題のある例</dt><dd>{{ option.badExample }}</dd>
+                      <dt>改善した例</dt><dd>{{ option.goodExample }}</dd>
+                    </dl>
+                  </details>
+                </div>
               </div>
             </fieldset>
           </component>
@@ -173,6 +212,13 @@
   </main>
   <script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js" integrity="sha384-W/1Fp/LgAYO/oTn9Gs+PbeWuMuq1eQCnUMPCeg8POmMYchhzxctjEqtbiCIxDOON" crossorigin="anonymous" defer></script>
   <script src="./pr-review-config.js" defer></script>
+  <script src="./checks/principles.js" defer></script>
+  <script src="./checks/distributed.js" defer></script>
+  <script src="./checks/research.js" defer></script>
+  <script src="./checks/go.js" defer></script>
+  <script src="./checks/gorm.js" defer></script>
+  <script src="./checks/mysql.js" defer></script>
+  <script src="./checks/graphql.js" defer></script>
   <script src="./pr-review.js" defer></script>
 </body>
 </html>

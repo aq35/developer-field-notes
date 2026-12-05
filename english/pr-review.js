@@ -6,20 +6,25 @@ function loadReviewTool() {
     return;
   }
 
-  if (!window.prReviewConfig) {
-    loadError.textContent = 'レビュー観点を読み込めませんでした。pr-review-config.js がHTMLと同じフォルダにあるか確認してください。';
+  if (!window.prReviewConfig || !window.prReviewPacks?.length) {
+    loadError.textContent = 'レビュー観点を読み込めませんでした。pr-review-config.js と checks フォルダがHTMLと同じ場所にあるか確認してください。';
     loadError.hidden = false;
     return;
   }
 
-  mountReviewTool(window.prReviewConfig);
+  mountReviewTool(window.prReviewConfig, window.prReviewPacks);
 }
 
-function mountReviewTool(config) {
+function mountReviewTool(config, packs) {
   const { computed, createApp, ref, watch } = Vue;
-  const { design, implementation, review, prompt: wording } = config;
-  const groups = [design, ...implementation];
-  const allChecks = groups.flatMap(group => group.checks);
+  const { review, prompt: wording } = config;
+  const allChecks = packs.flatMap(pack => pack.groups.flatMap(group => group.checks));
+  const packOf = new Map(packs.flatMap(pack => pack.groups.flatMap(group => group.checks.map(check => [check.id, pack.id]))));
+  const optionalPacks = packs.filter(pack => !pack.alwaysOn);
+  const packIds = new Set(optionalPacks.map(pack => pack.id));
+  const packLayers = Object.entries(review.layers)
+    .map(([id, label]) => ({ id, label, packs: optionalPacks.filter(pack => pack.layer === id) }))
+    .filter(layer => layer.packs.length);
   const checkIds = new Set(allChecks.map(check => check.id));
   const typeIds = new Set(review.changeTypes.map(type => type.id));
 
@@ -34,6 +39,7 @@ function mountReviewTool(config) {
       depth: pick('depth', review.depths, review.defaultDepth),
       language: pick('lang', wording.languages, wording.defaultLanguage),
       changeTypes: list('types', typeIds),
+      packs: params.has('packs') ? list('packs', packIds) : null,
       added: list('add', checkIds),
       removed: list('remove', checkIds),
       // URLs shared before add/remove existed list the full selection.
@@ -49,6 +55,14 @@ function mountReviewTool(config) {
       const depth = ref(shared.depth);
       const language = ref(shared.language);
       const changeTypes = ref(shared.changeTypes);
+      // Optional check packs; a goal can require some, such as research for investigations.
+      const enabledPacks = ref(shared.packs ?? optionalPacks.filter(pack => pack.defaultEnabled).map(pack => pack.id));
+      function enableGoalPacks() {
+        enabledPacks.value = [...new Set([...enabledPacks.value, ...(review.goals[goal.value].packs || [])])];
+      }
+      enableGoalPacks();
+      watch(goal, enableGoalPacks);
+      const conventions = ref('');
       // Manual choices are kept apart from the automatic ones, so changing the goal,
       // stage or change types never discards them.
       const added = ref(shared.added);
@@ -64,9 +78,16 @@ function mountReviewTool(config) {
       const isDesign = computed(() => !review.stages[stage.value].hasDiff);
       const maxFindings = computed(() => review.depths[depth.value].maxFindings);
 
-      function isAvailable(check) {
-        return !check.requiresDiff || !isDesign.value || Boolean(check.designText);
+      function isPackEnabled(packId) {
+        return !packIds.has(packId) || enabledPacks.value.includes(packId);
       }
+
+      function isAvailable(check) {
+        return isPackEnabled(packOf.get(check.id)) && (!check.requiresDiff || !isDesign.value || Boolean(check.designText));
+      }
+
+      const groups = computed(() => packs.filter(pack => isPackEnabled(pack.id)).flatMap(pack => pack.groups));
+      const visibleTypes = computed(() => review.changeTypes.filter(type => !type.pack || isPackEnabled(type.pack)));
 
       function textFor(check) {
         return isDesign.value && check.designText ? check.designText : check.text;
@@ -82,7 +103,7 @@ function mountReviewTool(config) {
       }
 
       const automatic = computed(() => {
-        const types = review.changeTypes.filter(type => changeTypes.value.includes(type.id));
+        const types = visibleTypes.value.filter(type => changeTypes.value.includes(type.id));
         return new Set([...review.goals[goal.value].recommended, ...types.flatMap(typeChecks)]);
       });
 
@@ -141,7 +162,7 @@ function mountReviewTool(config) {
       }
 
       const shareHash = computed(() => {
-        const params = new URLSearchParams({ goal: goal.value, stage: stage.value, depth: depth.value, lang: language.value });
+        const params = new URLSearchParams({ goal: goal.value, stage: stage.value, depth: depth.value, lang: language.value, packs: enabledPacks.value.join(',') });
         if (changeTypes.value.length) params.set('types', changeTypes.value.join(','));
         if (added.value.length) params.set('add', added.value.join(','));
         if (removed.value.length) params.set('remove', removed.value.join(','));
@@ -156,11 +177,15 @@ function mountReviewTool(config) {
         const sections = [prUrl ? wording.withPrUrl.replace('{url}', () => prUrl) : wording.withoutPrUrl];
         if (designLink) sections.push(wording.designUrlLabel + ': ' + designLink);
         if (notes) sections.push(wording.contextHeading + ':\n' + notes);
+        const projectDocs = conventions.value.trim();
+        if (projectDocs) sections.push(wording.conventionsHeading + ':\n' + projectDocs);
         const previous = previousFindings.value.trim();
         if (stage.value === 'rereview' && previous) sections.push(wording.previousFindingsHeading + ':\n' + previous);
-        sections.push(review.goals[goal.value].instruction, review.stages[stage.value].instruction, review.depths[depth.value].instruction);
+        const currentGoal = review.goals[goal.value];
+        const stageInstruction = currentGoal.stageInstructions?.[stage.value] ?? review.stages[stage.value].instruction;
+        sections.push(currentGoal.instruction, stageInstruction, review.depths[depth.value].instruction);
 
-        for (const group of groups) {
+        for (const group of groups.value) {
           const checks = selectedChecks(group);
           if (checks.length) {
             sections.push((group.heading || group.label) + ':\n' + checks.map(check => '- ' + textFor(check)).join('\n'));
@@ -195,7 +220,7 @@ function mountReviewTool(config) {
       }
 
       return {
-        version: config.version, review, wording, design, implementation, goal, stage, depth, language, changeTypes,
+        version: config.version, review, wording, groups, packLayers, enabledPacks, visibleTypes, conventions, goal, stage, depth, language, changeTypes,
         url, designUrl, context, previousFindings, output, status, notice, prompt, maxChecks, maxFindings,
         isAvailable, isSelected, isAutomatic, hintFor, toggle, selectedChecks, availableCount, activeChecks, tooMany,
         resetToRecommended, clearSelection, copyShareUrl, copyPrompt

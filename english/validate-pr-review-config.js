@@ -1,5 +1,6 @@
-// Checks pr-review-config.js for mistakes the page would otherwise ignore silently.
+// Checks pr-review-config.js and the check packs for mistakes the page would otherwise ignore silently.
 // Run: node english/validate-pr-review-config.js
+const fs = require('fs');
 const path = require('path');
 global.window = {};
 require(path.join(__dirname, 'pr-review-config.js'));
@@ -7,7 +8,33 @@ const config = window.prReviewConfig;
 const errors = [];
 const fail = message => errors.push(message);
 
-const groups = [config.design, ...config.implementation];
+// Every pack file must exist on disk and be loaded by the page.
+const html = fs.readFileSync(path.join(__dirname, 'pr-review.html'), 'utf8');
+const packFiles = fs.readdirSync(path.join(__dirname, 'checks')).filter(file => file.endsWith('.js')).sort();
+for (const file of packFiles) {
+  if (!html.includes(`src="./checks/${file}"`)) fail(`pr-review.html does not load checks/${file}.`);
+  require(path.join(__dirname, 'checks', file));
+}
+for (const [, src] of html.matchAll(/src="\.\/checks\/([^"]+)"/g)) {
+  if (!packFiles.includes(src)) fail(`pr-review.html loads checks/${src}, which does not exist.`);
+}
+const packs = window.prReviewPacks || [];
+const packIds = new Set();
+for (const pack of packs) {
+  if (packIds.has(pack.id)) fail(`Duplicate pack id: ${pack.id}`);
+  packIds.add(pack.id);
+  if (!pack.label || !config.review.layers[pack.layer]) fail(`Pack ${pack.id} needs a label and a known layer.`);
+  if (!pack.alwaysOn && !pack.description) fail(`Optional pack ${pack.id} needs a description.`);
+  for (const check of pack.groups.flatMap(group => group.checks)) {
+    if (pack.requireDetails) {
+      for (const field of ['why', 'how', 'badExample', 'goodExample']) {
+        if (!check[field]) fail(`Check ${check.id} in pack ${pack.id} needs ${field}.`);
+      }
+    }
+  }
+}
+
+const groups = packs.flatMap(pack => pack.groups);
 const ids = new Set();
 for (const group of groups) {
   if (!group.label) fail('A check group has no label.');
@@ -37,6 +64,8 @@ for (const group of groups) {
 }
 for (const [id, goal] of Object.entries(review.goals)) {
   if (!goal.label || !goal.instruction) fail(`Goal ${id} needs a label and an instruction.`);
+  (goal.packs || []).forEach(packId => { if (!packIds.has(packId)) fail(`Goal ${id} refers to unknown pack: ${packId}`); });
+  Object.keys(goal.stageInstructions || {}).forEach(stageId => { if (!review.stages[stageId]) fail(`Goal ${id} has an instruction for unknown stage: ${stageId}`); });
   (goal.recommended || []).forEach(checkId => known(`Goal ${id}`, checkId));
   if ((goal.recommended || []).length > review.maxRecommendedChecks) fail(`Goal ${id} recommends more than maxRecommendedChecks.`);
 }
@@ -48,6 +77,7 @@ for (const type of review.changeTypes) {
   if (typeIds.has(type.id)) fail(`Duplicate change type id: ${type.id}`);
   typeIds.add(type.id);
   if (!type.checks.length) fail(`Change type ${type.id} selects no checks.`);
+  if (type.pack && !packIds.has(type.pack)) fail(`Change type ${type.id} refers to unknown pack: ${type.pack}`);
   type.checks.forEach(checkId => known(`Change type ${type.id}`, checkId));
   (type.designChecks || []).forEach(checkId => known(`Change type ${type.id} (design)`, checkId));
 }

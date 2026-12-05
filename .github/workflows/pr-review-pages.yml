@@ -7,6 +7,7 @@ on:
       - english/pr-review.html
       - english/pr-review.js
       - english/pr-review-config.js
+      - english/checks/**
       - english/validate-pr-review-config.js
       - english/tests/**
       - .github/workflows/pr-review-pages.yml
@@ -15,6 +16,7 @@ on:
       - english/pr-review.html
       - english/pr-review.js
       - english/pr-review-config.js
+      - english/checks/**
       - english/validate-pr-review-config.js
       - english/tests/**
       - .github/workflows/pr-review-pages.yml
@@ -70,6 +72,8 @@ jobs:
           mkdir -p _site
           install -m 0644 english/pr-review.html _site/index.html
           install -m 0644 english/pr-review.js english/pr-review-config.js _site/
+          mkdir -p _site/checks
+          install -m 0644 english/checks/*.js _site/checks/
           # Show which commit the review checks came from, so evaluation results can be reproduced.
           sed -i "s/\"version\": \"dev\"/\"version\": \"${GITHUB_SHA::7}\"/" _site/pr-review-config.js
           grep -q "\"version\": \"${GITHUB_SHA::7}\"" _site/pr-review-config.js
