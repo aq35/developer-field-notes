@@ -30,8 +30,8 @@ jobs:
 
       - name: Validate the English examples
         run: |
-          node --check tools/english/english.js
-          node tools/english/build.mjs "$RUNNER_TEMP/english.html"
+          npm ci --prefix tools/english
+          node tools/english/build.mjs "$RUNNER_TEMP/english"
 
       - name: Install Playwright and Chromium
         run: |
@@ -71,8 +71,8 @@ jobs:
           install -m 0644 tools/pr-review/pr-review.js tools/pr-review/pr-review-config.js _site/
           mkdir -p _site/checks
           install -m 0644 tools/pr-review/checks/*.js _site/checks/
-          node tools/english/build.mjs _site/english/index.html
-          install -m 0644 tools/english/english.css tools/english/english.js _site/english/
+          npm ci --prefix tools/english
+          node tools/english/build.mjs _site/english
           # Show which commit the review checks came from, so evaluation results can be reproduced.
           sed -i "s/\"version\": \"dev\"/\"version\": \"${GITHUB_SHA::7}\"/" _site/pr-review-config.js
           grep -q "\"version\": \"${GITHUB_SHA::7}\"" _site/pr-review-config.js

@@ -3,12 +3,19 @@
 GitHub Pagesでは、既存のPRレビュー依頼ツールと同じサイトの `/english/` に配信する。
 ブラウザで[英文検索・コピーツールを開く](https://aq35.github.io/developer-field-notes/english/)。
 
+ビルド時にReactで例文カードを含むHTMLを生成する。ブラウザでは同じReactコンポーネントが検索とコピーを有効にする。
+
+同じ例文セットは `examples.json` にも出力する。各例文に見出し、場面の説明、コピー用の英文、英語とカタカナのまとまり、元ノートへのリンク、画像ファイル名（設定がある場合）が入る。
+
 手元で使うにはリポジトリのルートで次を実行し、`_site/english/index.html` をブラウザで開く。
 
 ```sh
-mkdir -p _site/english
-node tools/english/build.mjs _site/english/index.html
-cp tools/english/english.{css,js} _site/english/
+npm ci --prefix tools/english
+node tools/english/build.mjs _site/english
 ```
 
 例文の本文は元のMarkdownで編集する。別のノートから追加するときは、`build.mjs` の `sources` にパスを加え、場面のレベル2見出し、日本語の引用、英文の `text` コードブロックを順に置く。配信ワークフローの変更検知にも、そのノートのパスを含める。
+
+発音を載せる場合は、コードブロックの直後に空行を挟んで `発音の目安：2:クッジュー | 1:リヴュー | *:ディス・ピーアール？` のように書く。数字は英文の先頭から順に何単語をまとめるかを表す。最後の `*` は残りすべて。検索にはカタカナも使え、コピーするのは元の英文。
+
+例文に画像を付ける方法は [assets/](assets/) を参照。
