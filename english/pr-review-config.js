@@ -74,6 +74,11 @@ window.prReviewConfig = {
         "id": "complexity",
         "label": "目的に対して実装・運用が複雑すぎないか",
         "text": "Flag complexity or operating cost introduced by this PR only when it materially outweighs the stated benefit. Mention at most one simpler approach that meets the same constraints."
+      },
+      {
+        "id": "schema-access-design",
+        "label": "仕様からスキーマ設計・データアクセスパターンを説明できるか",
+        "text": "For changed use cases, trace the requirements to the reads and writes they require, the affected database schema, and any related GraphQL operations. Check whether ownership, relationships, keys and constraints follow from the requirements, and whether the design identifies relevant filters, ordering, expected volumes, and update boundaries. Flag missing details only when they prevent a decision about correctness or cost."
       }
     ]
   },
@@ -94,6 +99,16 @@ window.prReviewConfig = {
           "text": "Where the change performs writes or calls another service, check what happens on retries, duplicate requests, and partial failures."
         },
         {
+          "id": "concurrent-invariants",
+          "label": "同時実行で業務ルールを守れるか",
+          "text": "Where independent requests or jobs can update the same data, identify the business rules that must hold under concurrent writes. Check whether database constraints, conditional updates, or the chosen transaction and locking strategy enforce those rules. Cite the affected write path and identify a missing concurrency test when it would verify the rule."
+        },
+        {
+          "id": "release-rollback",
+          "label": "リリース順序・新旧バージョンの共存・切り戻し",
+          "text": "For changes that affect deployment, check the rollout order and compatibility while old and new application versions, GraphQL schemas, and clients coexist. Check whether the previous version can read or update data written by the new version after rollback. Flag a specific incompatible combination or a missing recovery step when it affects release safety."
+        },
+        {
           "id": "observability",
           "label": "ログレベル・業務対応・出力量とコスト",
           "text": "Check changed logging against the project's severity conventions and alert routing. Distinguish expected business outcomes or recovered retries from failures that require support or on-call action. Check whether the logs and metrics provide enough context to diagnose those failures. Look for duplicate logging across layers and high-volume logs in loops, retries, or common paths. When material, estimate added log events and ingestion volume with stated assumptions, and suggest ways to reduce noise while preserving required audit and incident evidence."
@@ -102,6 +117,27 @@ window.prReviewConfig = {
           "id": "comments",
           "label": "コメントの妥当性・仕様変更や機能削除への追従",
           "text": "Review comments affected by this change, including nearby comments left behind by a removal. Flag stale or misleading comments about removed behavior, changed business rules, or duplicated values that can drift from the authoritative implementation or specification. Keep comments that explain intent, constraints, or non-obvious contracts. Report only issues likely to mislead readers or cause maintenance errors."
+        }
+      ]
+    },
+    {
+      "label": "テスト設計",
+      "heading": "Test design",
+      "checks": [
+        {
+          "id": "testability",
+          "label": "業務ルールをテストしやすい実装か",
+          "text": "Check whether the changed behavior can be exercised through a stable entry point with controlled inputs and observable outputs or state changes. Where a database, network, or global dependency makes an important case difficult to test, suggest the smallest useful boundary. Preserve integration coverage where the dependency's actual behavior matters."
+        },
+        {
+          "id": "test-time",
+          "label": "実時刻・待ち時間に依存しないテストか",
+          "text": "Look for tests whose outcome depends on the real clock, the machine's time zone, fixed sleeps, or goroutine scheduling. For time-based rules, check that the clock or timestamp and relevant boundaries can be controlled. For asynchronous tests, check that assertions wait for an explicit signal rather than guessing how long the work takes."
+        },
+        {
+          "id": "test-purpose",
+          "label": "テストの目的・期待する挙動が明確か",
+          "text": "Check that each changed test makes its scenario and expected behavior clear through its name, setup, and assertions. Tie it to an acceptance criterion, an observable contract, or a specific regression. Flag assertions that would still pass if the intended behavior broke, or that would fail on an unrelated implementation change."
         }
       ]
     },
@@ -175,8 +211,13 @@ window.prReviewConfig = {
         },
         {
           "id": "graphql-resolver",
-          "label": "resolverの認可・エラー・副作用",
-          "text": "Check that changed resolvers preserve the expected authorization and error behavior and that mutations have the intended side effects."
+          "label": "resolver・他の入口との認可の一貫性、エラー・副作用",
+          "text": "Check authorization for affected GraphQL fields and operations, including ownership or tenant boundaries. When the same business operation is reachable from jobs or other APIs, verify that the same relevant access rules are enforced for each caller. Check that resolver errors and mutation side effects still match the expected behavior."
+        },
+        {
+          "id": "graphql-bff",
+          "label": "画面固有の要求とGraphQL・BFFの責務の境界",
+          "text": "Identify whether the changed GraphQL API is a shared domain contract or an intentional backend for a specific frontend. For a shared API, flag screen-specific fields or resolver orchestration when they couple the contract to one client's presentation or duplicate domain rules. For an intentional BFF, check that client-specific adaptation has a clear owner and that shared business rules continue to be enforced in the owning use case or service."
         },
         {
           "id": "graphql-list",
