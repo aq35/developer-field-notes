@@ -28,32 +28,60 @@ function mountReviewTool(config) {
       const url = ref('');
       const designUrl = ref('');
       const context = ref('');
-      const selected = ref(allChecks.filter(check => check.defaultSelected).map(check => check.id));
+      const changeTypes = ref([]);
+      const selected = ref([]);
       const output = ref(null);
       const status = ref('');
+      const notice = ref('');
+      const maxChecks = review.maxRecommendedChecks;
+
+      function isAvailable(check) {
+        return !check.stages || check.stages.includes(stage.value);
+      }
+
+      function checksForChangeTypes(typeIds) {
+        return review.changeTypes.filter(type => typeIds.includes(type.id)).flatMap(type => type.checks);
+      }
+
+      function recommendedIds() {
+        const ids = new Set([...review.goals[goal.value].recommended, ...checksForChangeTypes(changeTypes.value)]);
+        return allChecks.filter(check => ids.has(check.id) && isAvailable(check)).map(check => check.id);
+      }
+
+      function applyRecommendation(message) {
+        selected.value = recommendedIds();
+        notice.value = message;
+      }
+
+      // A change type adds its checks; unchecking removes only those no other selection still needs.
+      watch(changeTypes, (now, before) => {
+        const added = checksForChangeTypes(now.filter(id => !before.includes(id)));
+        const keep = new Set([...review.goals[goal.value].recommended, ...checksForChangeTypes(now)]);
+        const removed = checksForChangeTypes(before.filter(id => !now.includes(id))).filter(id => !keep.has(id));
+        const available = new Set(allChecks.filter(isAvailable).map(check => check.id));
+        selected.value = [...new Set([...selected.value, ...added.filter(id => available.has(id))])]
+          .filter(id => !removed.includes(id));
+        notice.value = '';
+      });
+
+      watch([goal, stage], () => applyRecommendation('目的と段階に合わせて、おすすめの観点を選び直しました。'));
+      applyRecommendation('');
+
+      const activeChecks = computed(() => allChecks.filter(check => isAvailable(check) && selected.value.includes(check.id)));
+      const tooMany = computed(() => activeChecks.value.length > maxChecks);
 
       function selectedChecks(group) {
-        return group.checks.filter(check => selected.value.includes(check.id));
+        return group.checks.filter(check => isAvailable(check) && selected.value.includes(check.id));
       }
 
-      function isPartiallySelected(group) {
-        const count = selectedChecks(group).length;
-        return count > 0 && count < group.checks.length;
-      }
-
-      function setGroupSelection(group, checked) {
-        const ids = group.checks.map(check => check.id);
-        selected.value = checked
-          ? [...new Set([...selected.value, ...ids])]
-          : selected.value.filter(id => !ids.includes(id));
-      }
-
-      function selectAll() {
-        selected.value = allChecks.map(check => check.id);
+      function availableCount(group) {
+        return group.checks.filter(isAvailable).length;
       }
 
       function clearSelection() {
         selected.value = [];
+        changeTypes.value = [];
+        notice.value = '';
       }
 
       const prompt = computed(() => {
@@ -89,7 +117,7 @@ function mountReviewTool(config) {
         }
       }
 
-      return { review, goal, stage, design, implementation, allChecks, maxFindings: wording.maxFindings, selectedChecks, isPartiallySelected, setGroupSelection, selectAll, clearSelection, url, designUrl, context, selected, output, status, prompt, copyPrompt };
+      return { review, goal, stage, design, implementation, maxFindings: wording.maxFindings, maxChecks, isAvailable, selectedChecks, availableCount, activeChecks, tooMany, clearSelection, applyRecommendation, url, designUrl, context, changeTypes, selected, output, status, notice, prompt, copyPrompt };
     }
   }).mount('#app');
 }
