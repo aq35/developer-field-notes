@@ -177,7 +177,7 @@ window.prReviewConfig = {
         {
           "id": "gorm-loading",
           "label": "関連データ取得・Preload・N+1",
-          "text": "For changed associations and list paths, check for queries executed once per parent row (N+1), Preload or Joins that load rows or columns the response does not use, and association conditions applied where intended. When the impact is material, estimate the query count for a representative list size."
+          "text": "For changed associations and list paths, check for queries executed once per parent row (N+1), Preload or Joins that load rows or columns the response does not use, and association conditions applied where intended."
         }
       ]
     },
@@ -202,7 +202,7 @@ window.prReviewConfig = {
         {
           "id": "mysql-migration-unit",
           "label": "マイグレーションの単位が機能・変更目的と対応しているか",
-          "text": "Check that each schema migration in this change corresponds to one feature or change purpose, so it can be reviewed, applied, and rolled back together with the code that needs it. Flag migrations that bundle unrelated tables or purposes, schema changes this PR's code does not use, and schema the code depends on that is missing or delivered in an order that lets the code deploy first. A feature may span several migrations across releases, such as adding a column, backfilling it, then adding NOT NULL; check that each step is safe to deploy on its own. Don't ask for a split when changes must be applied together, such as a new table and the foreign keys that reference it."
+          "text": "Check that each schema migration corresponds to one feature or change purpose in this PR, so it can be applied and rolled back with the code that uses it. Flag migrations that bundle unrelated tables or purposes, and schema changes this PR's code does not use. Don't ask for a split when changes must be applied together or when one feature is intentionally spread across releases."
         },
         {
           "id": "mysql-backfill",
