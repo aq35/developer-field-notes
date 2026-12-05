@@ -41,7 +41,7 @@
 1. `checks/` に新しいファイルを作り、既存のパックと同じ形で `window.prReviewPacks` に追加する。
 2. `pr-review-config.js` の `expectedPacks` にIDを追加し、`pr-review.html` に `<script src="./checks/ファイル名.js" defer></script>` を追加する。
 3. 必要なら `pr-review-config.js` の `changeTypes` に、`pack` を付けた変更の種類を追加する。共通の変更種別は技術非依存の `checks` / `designChecks` を持ち、技術固有の補足は `technologyChecks` に分離する。共通の観点は3つを目安にし、技術固有の補足を含めて8件を超える場合は画面の警告で絞る。
-4. `node english/validate-pr-review-config.js` と `node --test english/tests/pr-review.test.mjs` を実行する。
+4. `node tools/pr-review/validate-pr-review-config.js` と `node --test tools/pr-review/tests/pr-review.test.mjs` を実行する。
 
 ## AWS Networkingの使い方
 
