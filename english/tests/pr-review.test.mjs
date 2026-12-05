@@ -1,0 +1,143 @@
+// Browser tests for the PR review tool. Run: node --test english/tests/pr-review.test.mjs
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
+
+// require() also finds a globally installed Playwright through NODE_PATH.
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const page = pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'pr-review.html')).href;
+let browser;
+
+before(async () => { browser = await chromium.launch(); });
+after(async () => { await browser.close(); });
+
+async function open(hash = '') {
+  const tab = await browser.newPage();
+  const errors = [];
+  tab.on('pageerror', error => errors.push(error.message));
+  await tab.goto(page + hash);
+  await tab.locator('#output').waitFor();
+  return {
+    tab,
+    errors,
+    prompt: () => tab.locator('#output').inputValue(),
+    count: async () => Number((await tab.locator('.count').textContent()).match(/\d+/)[0]),
+    check: id => tab.locator(`input[type=checkbox][data-check="${id}"]`),
+    type: label => tab.getByLabel(label, { exact: true }),
+    hash: () => tab.evaluate(() => location.hash)
+  };
+}
+
+test('starts with the recommended checks for a feature implementation review', async () => {
+  const ui = await open();
+  assert.equal(await ui.count(), 5);
+  const prompt = await ui.prompt();
+  assert.match(prompt, /Report up to 5 material findings/);
+  assert.match(prompt, /report every high-severity finding even if that exceeds the limit/);
+  assert.match(prompt, /Write the review in Japanese/);
+  assert.deepEqual(ui.errors, []);
+});
+
+test('keeps manual choices when the goal or change types change', async () => {
+  const ui = await open();
+  await ui.check('cache').check();
+  await ui.check('why').uncheck();
+  await ui.tab.locator('#review-goal').selectOption('refactor');
+  await ui.type('DBへの書き込み・更新処理').check();
+  await ui.type('DBへの書き込み・更新処理').uncheck();
+  assert.equal(await ui.check('cache').isChecked(), true);
+  assert.equal(await ui.check('why').isChecked(), false);
+  assert.equal(await ui.check('gorm-tx').isChecked(), false);
+});
+
+test('a change type adds its checks and removing it drops only those not needed elsewhere', async () => {
+  const ui = await open();
+  await ui.type('DBスキーマの変更（マイグレーション）').check();
+  await ui.type('GraphQLのスキーマ・resolver').check();
+  assert.equal(await ui.check('mysql-migration-unit').isChecked(), true);
+  await ui.type('GraphQLのスキーマ・resolver').uncheck();
+  assert.equal(await ui.check('graphql-schema').isChecked(), false);
+  assert.equal(await ui.check('release-rollback').isChecked(), true);
+});
+
+test('design reviews disable diff-only checks and use design wording where it exists', async () => {
+  const ui = await open('#stage=design&types=writes');
+  assert.equal(await ui.check('gorm-writes').isDisabled(), true);
+  assert.equal(await ui.check('gorm-tx').isChecked(), true);
+  const prompt = await ui.prompt();
+  assert.match(prompt, /design identifies which operations must succeed or fail together/);
+  assert.doesNotMatch(prompt, /transaction handle rather than the outer DB handle/);
+  assert.match(prompt, /There is no code diff or test result yet/);
+});
+
+test('review depth changes the instruction and the finding limit', async () => {
+  const ui = await open('#depth=deep');
+  assert.match(await ui.prompt(), /Report up to 8 material findings/);
+  assert.match(await ui.prompt(), /Review in depth/);
+  await ui.tab.locator('#review-depth').selectOption('quick');
+  assert.match(await ui.prompt(), /Report up to 3 material findings/);
+});
+
+test('re-reviews include the previous findings', async () => {
+  const ui = await open('#stage=rereview');
+  await ui.tab.locator('#previous-findings').fill('1. Missing rollback on error.');
+  const prompt = await ui.prompt();
+  assert.match(prompt, /Previous review findings:\n1\. Missing rollback on error\./);
+  assert.match(prompt, /For each finding under "Previous review findings"/);
+});
+
+test('the shared URL restores selections without PR links or free text', async () => {
+  const ui = await open();
+  await ui.tab.locator('#review-goal').selectOption('bugfix');
+  await ui.type('キャッシュ').check();
+  await ui.check('layering').check();
+  await ui.check('why').uncheck();
+  await ui.tab.locator('#pr-url').fill('https://github.com/example/private/pull/1');
+  await ui.tab.locator('#context').fill('secret context');
+  const hash = await ui.hash();
+  assert.doesNotMatch(hash, /example|secret/);
+
+  const restored = await open(hash);
+  assert.equal(await restored.tab.locator('#review-goal').inputValue(), 'bugfix');
+  assert.equal(await restored.check('cache').isChecked(), true);
+  assert.equal(await restored.check('layering').isChecked(), true);
+  assert.equal(await restored.check('why').isChecked(), false);
+  assert.equal(await restored.prompt(), await ui.prompt().then(text => text
+    .replace('Please review this backend pull request: https://github.com/example/private/pull/1', 'Please review this backend change.')
+    .replace(/\n\nContext from the author[^\n]*\nsecret context/, '')));
+});
+
+test('older shared URLs that list every check still work', async () => {
+  const ui = await open('#goal=feature&stage=implementation&checks=why,cache');
+  assert.equal(await ui.count(), 2);
+  assert.equal(await ui.check('cache').isChecked(), true);
+  assert.equal(await ui.check('alignment').isChecked(), false);
+});
+
+test('unknown values in the URL are ignored', async () => {
+  const ui = await open('#goal=nope&depth=huge&add=bogus,cache');
+  assert.equal(await ui.tab.locator('#review-goal').inputValue(), 'feature');
+  assert.equal(await ui.tab.locator('#review-depth').inputValue(), 'standard');
+  assert.equal(await ui.count(), 6);
+});
+
+test('clearing everything still lets change types add checks', async () => {
+  const ui = await open();
+  await ui.tab.getByRole('button', { name: 'すべて解除' }).click();
+  assert.equal(await ui.count(), 0);
+  await ui.type('キャッシュ').check();
+  assert.equal(await ui.count(), 1);
+  await ui.tab.getByRole('button', { name: 'おすすめに戻す' }).click();
+  assert.equal(await ui.count(), 6);
+});
+
+test('warns when too many checks are selected', async () => {
+  const ui = await open();
+  assert.equal(await ui.tab.locator('.warning').count(), 0);
+  for (const label of ['DBへの書き込み・更新処理', '一覧・検索などの読み取り']) await ui.type(label).check();
+  assert.ok(await ui.count() > 8);
+  assert.equal(await ui.tab.locator('.warning').count(), 1);
+});

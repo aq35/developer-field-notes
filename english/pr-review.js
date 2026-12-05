@@ -31,9 +31,13 @@ function mountReviewTool(config) {
     return {
       goal: pick('goal', review.goals, review.defaultGoal),
       stage: pick('stage', review.stages, review.defaultStage),
+      depth: pick('depth', review.depths, review.defaultDepth),
       language: pick('lang', wording.languages, wording.defaultLanguage),
       changeTypes: list('types', typeIds),
-      checks: params.has('checks') ? list('checks', checkIds) : null
+      added: list('add', checkIds),
+      removed: list('remove', checkIds),
+      // URLs shared before add/remove existed list the full selection.
+      legacyChecks: params.has('checks') ? list('checks', checkIds) : null
     };
   }
 
@@ -42,78 +46,108 @@ function mountReviewTool(config) {
       const shared = readSharedState();
       const goal = ref(shared.goal);
       const stage = ref(shared.stage);
+      const depth = ref(shared.depth);
       const language = ref(shared.language);
-      const previousFindings = ref('');
+      const changeTypes = ref(shared.changeTypes);
+      // Manual choices are kept apart from the automatic ones, so changing the goal,
+      // stage or change types never discards them.
+      const added = ref(shared.added);
+      const removed = ref(shared.removed);
       const url = ref('');
       const designUrl = ref('');
       const context = ref('');
-      const changeTypes = ref(shared.changeTypes);
-      const selected = ref([]);
+      const previousFindings = ref('');
       const output = ref(null);
       const status = ref('');
       const notice = ref('');
       const maxChecks = review.maxRecommendedChecks;
+      const isDesign = computed(() => !review.stages[stage.value].hasDiff);
+      const maxFindings = computed(() => review.depths[depth.value].maxFindings);
 
       function isAvailable(check) {
-        return !check.requiresDiff || review.stages[stage.value].hasDiff;
+        return !check.requiresDiff || !isDesign.value || Boolean(check.designText);
       }
 
-      function checksForChangeTypes(typeIds) {
-        return review.changeTypes.filter(type => typeIds.includes(type.id)).flatMap(type => type.checks);
+      function textFor(check) {
+        return isDesign.value && check.designText ? check.designText : check.text;
       }
 
-      function recommendedIds() {
-        const ids = new Set([...review.goals[goal.value].recommended, ...checksForChangeTypes(changeTypes.value)]);
-        return allChecks.filter(check => ids.has(check.id) && isAvailable(check)).map(check => check.id);
+      function hintFor(check) {
+        if (!isAvailable(check)) return '差分を見るレビュー段階で選べます';
+        return isDesign.value && check.designText ? '設計レビューでは、設計で決めておくべき点を確認します' : check.hint;
       }
 
-      function applyRecommendation(message) {
-        selected.value = recommendedIds();
-        notice.value = message;
+      function typeChecks(type) {
+        return isDesign.value && type.designChecks ? type.designChecks : type.checks;
       }
 
-      // A change type adds its checks; unchecking removes only those no other selection still needs.
-      watch(changeTypes, (now, before) => {
-        const added = checksForChangeTypes(now.filter(id => !before.includes(id)));
-        const keep = new Set([...review.goals[goal.value].recommended, ...checksForChangeTypes(now)]);
-        const removed = checksForChangeTypes(before.filter(id => !now.includes(id))).filter(id => !keep.has(id));
-        const available = new Set(allChecks.filter(isAvailable).map(check => check.id));
-        selected.value = [...new Set([...selected.value, ...added.filter(id => available.has(id))])]
-          .filter(id => !removed.includes(id));
+      const automatic = computed(() => {
+        const types = review.changeTypes.filter(type => changeTypes.value.includes(type.id));
+        return new Set([...review.goals[goal.value].recommended, ...types.flatMap(typeChecks)]);
+      });
+
+      if (shared.legacyChecks) {
+        added.value = shared.legacyChecks.filter(id => !automatic.value.has(id));
+        removed.value = [...automatic.value].filter(id => !shared.legacyChecks.includes(id));
+      }
+
+      const selectedIds = computed(() => new Set(
+        allChecks
+          .filter(check => isAvailable(check))
+          .filter(check => (automatic.value.has(check.id) || added.value.includes(check.id)) && !removed.value.includes(check.id))
+          .map(check => check.id)
+      ));
+
+      function isSelected(check) {
+        return selectedIds.value.has(check.id);
+      }
+
+      function isAutomatic(check) {
+        return automatic.value.has(check.id) && isAvailable(check);
+      }
+
+      function toggle(check, checked) {
+        const id = check.id;
+        added.value = added.value.filter(item => item !== id);
+        removed.value = removed.value.filter(item => item !== id);
+        if (checked && !automatic.value.has(id)) added.value.push(id);
+        if (!checked && automatic.value.has(id)) removed.value.push(id);
         notice.value = '';
-      });
-
-      watch([goal, stage], () => applyRecommendation('目的と段階に合わせて、おすすめの観点を選び直しました。'));
-      if (shared.checks) {
-        selected.value = shared.checks;
-      } else {
-        applyRecommendation('');
       }
 
-      const shareHash = computed(() => {
-        const params = new URLSearchParams({ goal: goal.value, stage: stage.value, lang: language.value });
-        if (changeTypes.value.length) params.set('types', changeTypes.value.join(','));
-        params.set('checks', allChecks.filter(check => selected.value.includes(check.id)).map(check => check.id).join(','));
-        return '#' + params.toString().replaceAll('%2C', ',');
-      });
-      watch(shareHash, hash => history.replaceState(null, '', hash), { immediate: true });
+      function resetToRecommended() {
+        added.value = [];
+        removed.value = [];
+        notice.value = '手動で変えた選択を取り消し、おすすめの観点に戻しました。';
+      }
 
-      const activeChecks = computed(() => allChecks.filter(check => isAvailable(check) && selected.value.includes(check.id)));
+      function clearSelection() {
+        changeTypes.value = [];
+        added.value = [];
+        // Turn off the goal's recommendations, but let change types chosen afterwards add checks again.
+        removed.value = [...review.goals[goal.value].recommended];
+        notice.value = '';
+      }
+
+      const activeChecks = computed(() => allChecks.filter(isSelected));
       const tooMany = computed(() => activeChecks.value.length > maxChecks);
 
       function selectedChecks(group) {
-        return group.checks.filter(check => isAvailable(check) && selected.value.includes(check.id));
+        return group.checks.filter(isSelected);
       }
 
       function availableCount(group) {
         return group.checks.filter(isAvailable).length;
       }
 
-      function clearSelection() {
-        selected.value = [];
-        changeTypes.value = [];
-        notice.value = '';
-      }
+      const shareHash = computed(() => {
+        const params = new URLSearchParams({ goal: goal.value, stage: stage.value, depth: depth.value, lang: language.value });
+        if (changeTypes.value.length) params.set('types', changeTypes.value.join(','));
+        if (added.value.length) params.set('add', added.value.join(','));
+        if (removed.value.length) params.set('remove', removed.value.join(','));
+        return '#' + params.toString().replaceAll('%2C', ',');
+      });
+      watch(shareHash, hash => history.replaceState(null, '', hash), { immediate: true });
 
       const prompt = computed(() => {
         const prUrl = url.value.trim();
@@ -124,16 +158,16 @@ function mountReviewTool(config) {
         if (notes) sections.push(wording.contextHeading + ':\n' + notes);
         const previous = previousFindings.value.trim();
         if (stage.value === 'rereview' && previous) sections.push(wording.previousFindingsHeading + ':\n' + previous);
-        sections.push(review.goals[goal.value].instruction, review.stages[stage.value].instruction);
+        sections.push(review.goals[goal.value].instruction, review.stages[stage.value].instruction, review.depths[depth.value].instruction);
 
         for (const group of groups) {
           const checks = selectedChecks(group);
           if (checks.length) {
-            sections.push((group.heading || group.label) + ':\n' + checks.map(check => '- ' + check.text).join('\n'));
+            sections.push((group.heading || group.label) + ':\n' + checks.map(check => '- ' + textFor(check)).join('\n'));
           }
         }
 
-        sections.push(...wording.instructions.map(text => text.replaceAll('{maxFindings}', wording.maxFindings)));
+        sections.push(...wording.instructions.map(text => text.replaceAll('{maxFindings}', maxFindings.value)));
         sections.push(wording.languages[language.value].instruction);
         return sections.join('\n\n');
       });
@@ -160,7 +194,12 @@ function mountReviewTool(config) {
         }
       }
 
-      return { review, wording, goal, stage, language, previousFindings, copyShareUrl, design, implementation, maxFindings: wording.maxFindings, maxChecks, isAvailable, selectedChecks, availableCount, activeChecks, tooMany, clearSelection, applyRecommendation, url, designUrl, context, changeTypes, selected, output, status, notice, prompt, copyPrompt };
+      return {
+        version: config.version, review, wording, design, implementation, goal, stage, depth, language, changeTypes,
+        url, designUrl, context, previousFindings, output, status, notice, prompt, maxChecks, maxFindings,
+        isAvailable, isSelected, isAutomatic, hintFor, toggle, selectedChecks, availableCount, activeChecks, tooMany,
+        resetToRecommended, clearSelection, copyShareUrl, copyPrompt
+      };
     }
   }).mount('#app');
 }

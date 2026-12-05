@@ -8,6 +8,7 @@ on:
       - english/pr-review.js
       - english/pr-review-config.js
       - english/validate-pr-review-config.js
+      - english/tests/**
       - .github/workflows/pr-review-pages.yml
   pull_request:
     paths:
@@ -15,6 +16,7 @@ on:
       - english/pr-review.js
       - english/pr-review-config.js
       - english/validate-pr-review-config.js
+      - english/tests/**
       - .github/workflows/pr-review-pages.yml
   workflow_dispatch:
 
@@ -31,6 +33,14 @@ jobs:
 
       - name: Validate the review configuration
         run: node english/validate-pr-review-config.js
+
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      - name: Run the browser tests
+        run: node --test english/tests/pr-review.test.mjs
 
   deploy:
     needs: validate
@@ -55,11 +65,14 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Prepare the three tool files
+      - name: Prepare the tool files
         run: |
           mkdir -p _site
           install -m 0644 english/pr-review.html _site/index.html
           install -m 0644 english/pr-review.js english/pr-review-config.js _site/
+          # Show which commit the review checks came from, so evaluation results can be reproduced.
+          sed -i "s/\"version\": \"dev\"/\"version\": \"${GITHUB_SHA::7}\"/" _site/pr-review-config.js
+          grep -q "\"version\": \"${GITHUB_SHA::7}\"" _site/pr-review-config.js
 
       - name: Upload the Pages artifact
         uses: actions/upload-pages-artifact@v4

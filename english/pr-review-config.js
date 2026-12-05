@@ -1,15 +1,16 @@
 // Keep the review wording here so the same configuration works in file:// and on GitHub Pages.
 window.prReviewConfig = {
+  "version": "dev",
   "prompt": {
     "withPrUrl": "Please review this backend pull request: {url}",
     "withoutPrUrl": "Please review this backend change.",
     "designUrlLabel": "Design document or ADR",
     "contextHeading": "Context from the author (reason for the change, behavior to preserve, and what is out of scope)",
-    "maxFindings": 5,
     "instructions": [
       "Use the checks above to focus the review, and apply each one only where it is relevant to this change. Also report any other high-severity issue you find. Skip style-only issues and improvements unrelated to this change.",
-      "Report up to {maxFindings} material findings, most important first. For each finding, give: severity; location (file and line, or the design section); the condition under which the issue occurs; its impact; and whether it must be addressed before merging (before implementation, for a design review) or can be a follow-up. Use high for issues that can corrupt data, expose data or access, cause an outage, or break existing clients; medium for incorrect behavior in limited cases or a significant maintenance cost; and low for everything else.",
-      "If no material issues are found, say so. State what you could not verify. If a missing requirement, constraint, or design decision blocks a conclusion, ask one focused question rather than guessing. Review only; don't edit files."
+      "Before reporting a finding, trace the affected code path (or, for a design review, the affected design decisions) and check whether existing validation, authorization, database constraints, or error handling already prevents the issue. Drop findings that turn out to be prevented or duplicated. Report a concern you could not confirm only if its impact would be high, and mark its basis as unverified.",
+      "Report up to {maxFindings} material findings, most important first, and report every high-severity finding even if that exceeds the limit. For each finding, give: severity; location (file and line, or the design section); the condition under which the issue occurs; its impact; whether it must be addressed before merging (before implementation, for a design review) or can be a follow-up; and the basis, stated as verified (from code, tests, or documentation you read), inferred, or unverified. Use high for issues that can corrupt data, expose data or access, cause an outage, or break existing clients; medium for incorrect behavior in limited cases or a significant maintenance cost; and low for everything else.",
+      "If no material issues are found, say so. State what you could not verify. Don't claim that you ran a test or reproduced a failure unless you did. If a missing requirement, constraint, or design decision blocks a conclusion, ask one focused question rather than guessing. Review only; don't edit files."
     ],
     "previousFindingsHeading": "Previous review findings",
     "defaultLanguage": "ja",
@@ -102,6 +103,11 @@ window.prReviewConfig = {
           "mysql-migration",
           "mysql-migration-unit",
           "release-rollback"
+        ],
+        "designChecks": [
+          "schema-access-design",
+          "mysql-migration",
+          "release-rollback"
         ]
       },
       {
@@ -119,6 +125,11 @@ window.prReviewConfig = {
           "gorm-writes",
           "gorm-tx",
           "concurrent-invariants"
+        ],
+        "designChecks": [
+          "gorm-tx",
+          "concurrent-invariants",
+          "retries"
         ]
       },
       {
@@ -126,8 +137,24 @@ window.prReviewConfig = {
         "label": "一覧・検索などの読み取り",
         "checks": [
           "mysql-query",
-          "mysql-query-count",
-          "gorm-loading"
+          "gorm-loading",
+          "graphql-list"
+        ]
+      },
+      {
+        "id": "scale",
+        "label": "件数・利用者数に比例する処理",
+        "checks": [
+          "scale-growth",
+          "mysql-query-count"
+        ]
+      },
+      {
+        "id": "access",
+        "label": "権限・テナント・個人情報・外部からの入力",
+        "checks": [
+          "authz",
+          "input-sensitive-data"
         ]
       },
       {
@@ -135,8 +162,16 @@ window.prReviewConfig = {
         "label": "外部API・メッセージ送信・非同期処理",
         "checks": [
           "retries",
-          "go-context",
-          "go-concurrency"
+          "failure-modes",
+          "go-context"
+        ]
+      },
+      {
+        "id": "resources",
+        "label": "goroutine・DB接続・ファイルなどのリソース",
+        "checks": [
+          "go-concurrency",
+          "go-resources"
         ]
       },
       {
@@ -149,10 +184,26 @@ window.prReviewConfig = {
         ]
       },
       {
-        "id": "input",
-        "label": "外部からの入力・個人情報",
+        "id": "config",
+        "label": "設定・環境変数・フィーチャーフラグ",
         "checks": [
-          "input-sensitive-data"
+          "config-changes",
+          "release-rollback"
+        ]
+      },
+      {
+        "id": "cache",
+        "label": "キャッシュ",
+        "checks": [
+          "cache"
+        ]
+      },
+      {
+        "id": "time",
+        "label": "日付・時刻・期限",
+        "checks": [
+          "time-handling",
+          "test-time"
         ]
       },
       {
@@ -160,7 +211,8 @@ window.prReviewConfig = {
         "label": "テストの追加・変更",
         "checks": [
           "test-purpose",
-          "test-time"
+          "test-time",
+          "testability"
         ]
       },
       {
@@ -178,7 +230,28 @@ window.prReviewConfig = {
           "comments"
         ]
       }
-    ]
+    ],
+    "defaultDepth": "standard",
+    "depths": {
+      "quick": {
+        "label": "簡易（小さな修正）",
+        "hint": "差分を中心に、明らかな不具合・仕様違反・テスト漏れを確認します。",
+        "maxFindings": 3,
+        "instruction": "Keep this review quick: limit it to the change itself and look for clear defects, requirement violations, and missing tests or verification. Look beyond the change only when a finding depends on it."
+      },
+      "standard": {
+        "label": "標準（通常の機能追加・バグ修正）",
+        "hint": "差分と関係する処理をたどり、仕様・設計・実装・テストを確認します。",
+        "maxFindings": 5,
+        "instruction": "Review at normal depth: follow the change into the code, design sections, and tests it directly affects, and go further only when a finding depends on it."
+      },
+      "deep": {
+        "label": "詳細（重要な設計変更・DB変更・性能改善）",
+        "hint": "設計の前提、公式の仕様、障害時の挙動、長期の運用まで確認します。",
+        "maxFindings": 8,
+        "instruction": "Review in depth: question the design's assumptions, check behavior against official documentation for the libraries and services involved, and consider behavior under failure, at expected scale, and over long-term operation. Cite the documentation you rely on."
+      }
+    }
   },
   "design": {
     "label": "詳細設計・PRスコープ",
@@ -215,6 +288,12 @@ window.prReviewConfig = {
         "hint": "新しい仕組みや依存を足すとき"
       },
       {
+        "id": "layering",
+        "label": "依存の向き・レイヤー間の責務",
+        "hint": "新しいパッケージや層をまたぐ呼び出しを追加したとき",
+        "text": "Check whether new dependencies between packages or layers follow the project's intended direction, for example whether domain logic now depends on transport, database, or framework code, and whether the change introduces a circular dependency. Report this only when it makes the change harder to test or modify."
+      },
+      {
         "id": "schema-access-design",
         "label": "仕様からスキーマ設計・データアクセスパターンを説明できるか",
         "text": "For changed use cases, trace the requirements to the reads and writes they require, the affected database schema, and any related GraphQL operations. Check whether ownership, relationships, keys and constraints follow from the requirements, and whether the design identifies relevant filters, ordering, expected volumes, and update boundaries. Flag missing details only when they prevent a decision about correctness or cost.",
@@ -234,15 +313,33 @@ window.prReviewConfig = {
           "hint": "既存機能に手を入れるPR全般"
         },
         {
+          "id": "authz",
+          "label": "認証・認可・テナント境界",
+          "hint": "データの参照・更新権限やテナントに関わる変更のとき",
+          "text": "For data this change reads or writes, identify who may access it, and check that authentication, authorization, and tenant or ownership filters are enforced on every path, including list queries, bulk operations, background jobs, and IDs supplied by the client. Flag any path where a user could reach another tenant's data or raise their own privileges."
+        },
+        {
           "id": "retries",
           "label": "リトライ・二重実行・部分失敗",
           "text": "Where the change writes data, calls another service, or publishes messages, identify what a client, job runner, or message consumer may retry. Check whether a repeated request or a failure partway through leaves duplicate records, lost updates, or state that disagrees across systems, and whether an idempotency key, unique constraint, or compensating step prevents it. Cite the operation and describe the sequence of events that causes the problem.",
           "hint": "書き込み・外部API呼び出し・メッセージ送信があるとき"
         },
         {
+          "id": "failure-modes",
+          "label": "依存先の障害・タイムアウト時の挙動と復旧",
+          "hint": "DB・外部API・キューなどに依存する処理を変えたとき",
+          "text": "For dependencies the changed code calls, such as the database, external APIs, or queues, check what happens when they are slow, unavailable, or return errors: whether timeouts and retries are bounded, whether failures reach the caller instead of being silently ignored, and whether retries or waiting requests can overload the dependency or exhaust connections. Check that such a failure can be detected and recovered from, for example by re-running a job."
+        },
+        {
+          "id": "scale-growth",
+          "label": "データ量・利用者数の増加に伴う負荷",
+          "hint": "件数・テナント数・利用者数に比例して増える処理があるとき",
+          "text": "Identify work in the changed code that grows with data volume, the number of users or tenants, or the event rate, such as full scans, unbounded result sets, fan-out to subscribers, or external calls per item. Estimate its behavior at current and expected scale with stated assumptions, and flag growth that can exceed timeouts, memory, connection limits, or cost budgets."
+        },
+        {
           "id": "concurrent-invariants",
-          "label": "同時実行で業務ルールを守れるか",
-          "text": "Where independent requests or jobs can update the same data, identify the business rules that must hold under concurrent writes. Check whether database constraints, conditional updates, or the chosen transaction and locking strategy enforce those rules. Cite the affected write path and identify a missing concurrency test when it would verify the rule.",
+          "label": "業務ルール・状態遷移を同時実行でも守れるか",
+          "text": "Where independent requests or jobs can update the same data, identify the business rules, including allowed state transitions, that must hold under concurrent writes. Check whether database constraints, conditional updates, or the chosen transaction and locking strategy enforce those rules. Cite the affected write path and identify a missing concurrency test when it would verify the rule.",
           "hint": "同じデータを複数のリクエストやジョブが更新しうるとき"
         },
         {
@@ -253,9 +350,27 @@ window.prReviewConfig = {
         },
         {
           "id": "release-rollback",
-          "label": "リリース順序・新旧バージョンの共存・切り戻し",
-          "text": "For changes to the database schema, API contracts, message formats, or stored data, check the rollout order and compatibility while old and new application versions, GraphQL schemas, and clients coexist. Check whether the previous version can read or update data written by the new version after rollback. Flag a specific incompatible combination or a missing recovery step when it affects release safety.",
+          "label": "リリース順序・新旧バージョンの共存・切り戻し（API・データ・イベント）",
+          "text": "For changes to the database schema, API contracts, event or message formats, stored data, or configuration, check the rollout order and compatibility while old and new application versions, GraphQL schemas, and clients coexist. Check whether the previous version can read or update data written by the new version after rollback. Flag a specific incompatible combination or a missing recovery step when it affects release safety.",
           "hint": "DB・API・クライアントとの互換性に関わる変更のとき"
+        },
+        {
+          "id": "config-changes",
+          "label": "設定・環境変数・デフォルト値",
+          "hint": "設定値・環境変数・フィーチャーフラグを追加・変更したとき",
+          "text": "For new or changed configuration, environment variables, or feature flags, check the default value and what happens when the value is missing or invalid, whether every environment that needs the value is updated, and whether old and new application versions can run with the same configuration during rollout. Flag secrets placed in code or in plain configuration."
+        },
+        {
+          "id": "time-handling",
+          "label": "時刻・タイムゾーン・期限の扱い",
+          "hint": "日付・期限・集計期間などを扱う処理を変えたとき",
+          "text": "For changed logic that uses dates or times, check which time zone each value is in, how day, month, and daylight-saving boundaries are handled, whether stored and compared values have the same precision, and whether boundaries such as expiry times are inclusive or exclusive as intended."
+        },
+        {
+          "id": "cache",
+          "label": "キャッシュのキー・無効化・鮮度",
+          "hint": "キャッシュを追加・変更したとき",
+          "text": "For changed caching, check that the cache key includes everything the cached value depends on, such as tenant, user, permissions, and locale; that writes invalidate or update the affected entries; how stale data can become and whether that is acceptable; and what happens when many requests miss the same entry at once."
         },
         {
           "id": "observability",
@@ -321,6 +436,13 @@ window.prReviewConfig = {
           "text": "If the change starts goroutines, check that each one ends on success, error, and cancellation without leaking, that shared state is synchronized, and that errors from goroutines reach the caller.",
           "hint": "goroutineやチャネルを追加したとき",
           "requiresDiff": true
+        },
+        {
+          "id": "go-resources",
+          "label": "リソースの解放・DB接続プールの設定",
+          "hint": "DB接続・ファイル・HTTPレスポンスを扱うコードや接続設定を変えたとき",
+          "requiresDiff": true,
+          "text": "Check that resources opened by changed code, such as sql.Rows, transactions, HTTP response bodies, and files, are closed on every path, including errors and early returns. For changes to connection pool settings, check that maximum open connections and connection lifetimes fit the limits of the database or proxy across all running instances."
         }
       ]
     },
@@ -330,16 +452,24 @@ window.prReviewConfig = {
         {
           "id": "gorm-writes",
           "label": "検索・更新条件、ゼロ値、更新対象",
-          "text": "For changed GORM queries and writes, work out the SQL they generate and the rows they affect. Check how the update method treats zero values and omitted fields (for example, Updates with a struct skips zero values, while Save writes every field), and that conditions built from optional inputs cannot widen the query to unintended rows.",
+          "text": "For changed GORM queries and writes, work out the SQL they generate and the rows they affect. Check how the update method treats zero values and omitted fields (for example, Updates with a struct skips zero values, while Save writes every field and inserts a new row when the primary key is zero), and that conditions built from optional inputs cannot widen the query to unintended rows.",
           "hint": "GORMで更新・削除・検索条件を変えたとき",
           "requiresDiff": true
+        },
+        {
+          "id": "gorm-defaults",
+          "label": "DBのデフォルト値・未設定とゼロ値・GORMの暗黙の処理",
+          "hint": "GORMのモデル定義やCreate・Saveを変えたとき",
+          "requiresDiff": true,
+          "text": "Check whether nil, zero values, and empty strings are distinguished where the business rules need it. A field with a default tag is omitted from INSERT when it holds the zero value, so false or 0 cannot be stored without a pointer or a sql.Null type, and values set by the database may not be reflected in the struct after Create. Check for implicit behavior that changes the SQL that runs, such as hooks, automatic saving of associations, and the default transaction."
         },
         {
           "id": "gorm-tx",
           "label": "トランザクション境界・ロールバック",
           "text": "Check that operations meant to be atomic all use the transaction handle rather than the outer DB handle, including inside helper and repository functions. Check that every error path rolls back, that external calls or message publishing inside the transaction cannot leave other systems out of step after a rollback, and that the transaction does not hold locks while waiting on slow work.",
           "hint": "複数の書き込みをまとめて成功・失敗させたいとき",
-          "requiresDiff": true
+          "requiresDiff": true,
+          "designText": "Check that the design identifies which operations must succeed or fail together, and where the transaction boundary sits relative to external calls and message publishing."
         },
         {
           "id": "gorm-loading",
@@ -365,7 +495,8 @@ window.prReviewConfig = {
           "label": "実行計画・インデックス・ロック",
           "text": "For changed queries on request paths or large tables, check whether the WHERE, JOIN, and ORDER BY columns can use an existing or added index, and whether locking reads or range updates could lock more rows than intended under the isolation level in use. Ask for EXPLAIN output on representative data when the diff alone cannot establish the impact.",
           "hint": "大きいテーブルや頻繁に呼ばれる経路のクエリを変えたとき",
-          "requiresDiff": true
+          "requiresDiff": true,
+          "designText": "For planned queries on large tables or frequently called paths, check that the design identifies the indexes they need and the expected number of rows read and locked."
         },
         {
           "id": "mysql-migration",
@@ -405,8 +536,8 @@ window.prReviewConfig = {
         },
         {
           "id": "graphql-resolver",
-          "label": "resolver・他の入口との認可の一貫性、エラー・副作用",
-          "text": "Check authorization for affected GraphQL fields and operations, including ownership or tenant boundaries. When the same business operation is reachable from jobs or other APIs, verify that the same relevant access rules are enforced for each caller. Check that resolver errors and mutation side effects still match the expected behavior.",
+          "label": "resolverの認可・エラー・副作用",
+          "text": "Check that authorization is enforced on each affected GraphQL field and operation, including nested fields that load related objects without passing through the parent's checks. Check that resolver errors and mutation side effects still match the expected behavior.",
           "hint": "resolverや認可の処理を変えたとき"
         },
         {
