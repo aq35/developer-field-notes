@@ -79,6 +79,12 @@
     <div id="app" class="grid" v-cloak>
       <section class="panel stack" aria-labelledby="settings">
         <h2 id="settings">レビュー設定</h2>
+        <div>
+          <label class="label" for="review-target">レビュー対象</label>
+          <select id="review-target" v-model="target">
+            <option v-for="(option, id) in targets" :key="id" :value="id">{{ option.label }}</option>
+          </select>
+        </div>
         <div class="fields">
           <div>
             <label class="label" for="review-goal">PRの主目的</label>
@@ -130,10 +136,9 @@
             <textarea id="previous-findings" rows="4" v-model="previousFindings" aria-describedby="previous-hint"></textarea>
           </div>
         </div>
-        <fieldset>
-          <legend>対象の技術・領域</legend>
-          <p class="hint">選んだ領域の観点と変更の種類だけを表示します。共通の観点は常に表示します。</p>
-          <div class="layer" v-for="layer in packLayers" :key="layer.id">
+        <fieldset v-if="targetPackLayers.length">
+          <legend>関連する技術・領域</legend>
+          <div class="layer" v-for="layer in targetPackLayers" :key="layer.id">
             <div class="layer-label">{{ layer.label }}</div>
             <div class="types">
               <label class="choice" v-for="pack in layer.packs" :key="pack.id">
@@ -146,7 +151,7 @@
             </div>
           </div>
         </fieldset>
-        <fieldset>
+        <fieldset v-if="visibleTypes.length">
           <legend>このPRに含まれる変更</legend>
           <p class="hint">当てはまるものを選ぶと、関係する観点が自動で選ばれます。手動で付け外しした観点は、目的や変更の種類を変えても保たれます。</p>
           <div class="types">

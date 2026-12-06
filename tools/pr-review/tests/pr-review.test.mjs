@@ -42,6 +42,31 @@ async function open(hash = '') {
   };
 }
 
+test('selects a single review area and restores it from the shared URL', async () => {
+  const ui = await open();
+  const target = ui.tab.locator('#review-target');
+  assert.equal(await target.locator('option').count(), 4);
+  await target.selectOption('mobile');
+  assert.equal(await ui.count(), 0);
+  await ui.check('mobile-flow').check();
+  assert.match(await ui.prompt(), /Check navigation, back behavior/);
+  const restored = await open(await ui.hash());
+  assert.equal(await restored.tab.locator('#review-target').inputValue(), 'mobile');
+  assert.equal(await restored.check('mobile-flow').isChecked(), true);
+  await target.selectOption('web');
+  assert.equal(await ui.check('mobile-flow').count(), 0);
+  await ui.check('web-layout').check();
+  assert.doesNotMatch(await ui.prompt(), /Check navigation, back behavior/);
+  await target.selectOption('infrastructure');
+  assert.equal(await ui.check('infra-deploy').count(), 1);
+  assert.equal(await ui.pack('go').count(), 0);
+  await ui.pack('aws').check();
+  assert.equal(await ui.check('aws-choice').count(), 1);
+  await target.selectOption('backend');
+  assert.equal(await ui.pack('go').count(), 1);
+  assert.deepEqual(ui.errors, []);
+});
+
 test('starts with the recommended checks for a feature implementation review', async () => {
   const ui = await open();
   assert.equal(await ui.count(), 5);

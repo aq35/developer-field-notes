@@ -1,6 +1,90 @@
 // Keep the review wording here so the same configuration works in file:// and on GitHub Pages.
 window.prReviewConfig = {
   "version": "dev",
+  "targets": {
+    "infrastructure": {
+      "label": "インフラ",
+      "heading": "Infrastructure",
+      "checks": [
+        {
+          "id": "infra-deploy",
+          "label": "適用順序・切り戻し",
+          "text": "Check deployment order, downtime, and rollback feasibility."
+        },
+        {
+          "id": "infra-access",
+          "label": "アクセス権限・ネットワーク",
+          "text": "Check whether changes to permissions and network rules preserve intended access boundaries."
+        },
+        {
+          "id": "infra-reliability",
+          "label": "障害時の復旧・監視",
+          "text": "Check recovery behavior and whether monitoring detects the failures introduced by this change."
+        },
+        {
+          "id": "infra-cost",
+          "label": "容量・運用コスト",
+          "text": "Check the expected capacity and ongoing cost of changed resources."
+        }
+      ]
+    },
+    "backend": {
+      "label": "バックエンド",
+      "heading": "Backend"
+    },
+    "mobile": {
+      "label": "スマホアプリ",
+      "heading": "Mobile app",
+      "checks": [
+        {
+          "id": "mobile-flow",
+          "label": "画面遷移・操作のしやすさ",
+          "text": "Check navigation, back behavior, and accessibility in affected user flows."
+        },
+        {
+          "id": "mobile-lifecycle",
+          "label": "通信切断・バックグラウンド復帰",
+          "text": "Check offline behavior, interrupted requests, and state restoration after returning to the app."
+        },
+        {
+          "id": "mobile-compatibility",
+          "label": "OS・端末差・権限",
+          "text": "Check affected OS versions, device sizes, and behavior when permissions are denied."
+        },
+        {
+          "id": "mobile-update",
+          "label": "アプリ更新・保存データ",
+          "text": "Check upgrade behavior and compatibility with existing local data and server APIs."
+        }
+      ]
+    },
+    "web": {
+      "label": "WEBアプリ",
+      "heading": "Web app",
+      "checks": [
+        {
+          "id": "web-layout",
+          "label": "画面幅・ブラウザ対応",
+          "text": "Check layout and behavior across supported browsers and viewport sizes."
+        },
+        {
+          "id": "web-accessibility",
+          "label": "キーボード操作・アクセシビリティ",
+          "text": "Check keyboard navigation, focus behavior, and accessible names in changed interfaces."
+        },
+        {
+          "id": "web-forms",
+          "label": "フォーム入力・エラー表示",
+          "text": "Check validation, pending and error states, and duplicate form submissions."
+        },
+        {
+          "id": "web-navigation",
+          "label": "ページ遷移・状態の保持",
+          "text": "Check direct links, back and forward navigation, and whether state is restored as intended."
+        }
+      ]
+    }
+  },
   "prompt": {
     "withPrUrl": "Please review this pull request: {url}",
     "withoutPrUrl": "Please review this change.",

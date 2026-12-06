@@ -28,8 +28,14 @@ function loadReviewTool() {
 
 function mountReviewTool(config, packs) {
   const { computed, createApp, ref, watch } = Vue;
-  const { review, prompt: wording } = config;
-  const allChecks = packs.flatMap(pack => pack.groups.flatMap(group => group.checks));
+  const { targets, review, prompt: wording } = config;
+  const targetGroups = Object.fromEntries(Object.entries(targets)
+    .filter(([, option]) => option.checks)
+    .map(([id, option]) => [id, { label: option.label + 'の観点', heading: option.heading, checks: option.checks }]));
+  const targetOf = new Map(Object.entries(targetGroups)
+    .flatMap(([id, group]) => group.checks.map(check => [check.id, id])));
+  const allChecks = [...packs.flatMap(pack => pack.groups.flatMap(group => group.checks)),
+    ...Object.values(targetGroups).flatMap(group => group.checks)];
   const packOf = new Map(packs.flatMap(pack => pack.groups.flatMap(group => group.checks.map(check => [check.id, pack.id]))));
   const optionalPacks = packs.filter(pack => !pack.alwaysOn);
   const packIds = new Set(optionalPacks.map(pack => pack.id));
@@ -45,6 +51,7 @@ function mountReviewTool(config, packs) {
     const list = (name, allowed) => (params.get(name) || '').split(',').filter(id => allowed.has(id));
     const pick = (name, options, fallback) => Object.hasOwn(options, params.get(name) ?? '') ? params.get(name) : fallback;
     return {
+      target: pick('target', targets, 'backend'),
       goal: pick('goal', review.goals, review.defaultGoal),
       stage: pick('stage', review.stages, review.defaultStage),
       depth: pick('depth', review.depths, review.defaultDepth),
@@ -61,6 +68,7 @@ function mountReviewTool(config, packs) {
   createApp({
     setup() {
       const shared = readSharedState();
+      const target = ref(shared.target);
       const goal = ref(shared.goal);
       const stage = ref(shared.stage);
       const depth = ref(shared.depth);
@@ -91,16 +99,29 @@ function mountReviewTool(config, packs) {
       const isDesign = computed(() => !review.stages[stage.value].hasDiff);
       const maxFindings = computed(() => review.depths[depth.value].maxFindings);
 
+      function isPackInTarget(packId) {
+        if (target.value === 'backend') return true;
+        return target.value === 'infrastructure' && (!packIds.has(packId) ||
+          packId === 'research' || packId === 'aws' || packId.startsWith('aws-'));
+      }
+
       function isPackEnabled(packId) {
-        return !packIds.has(packId) || enabledPacks.value.includes(packId);
+        return isPackInTarget(packId) && (!packIds.has(packId) || enabledPacks.value.includes(packId));
       }
 
       function isAvailable(check) {
+        if (targetOf.has(check.id)) return targetOf.get(check.id) === target.value;
         return isPackEnabled(packOf.get(check.id)) && (!check.requiresDiff || !isDesign.value || Boolean(check.designText));
       }
 
-      const groups = computed(() => packs.filter(pack => isPackEnabled(pack.id)).flatMap(pack => pack.groups));
-      const visibleTypes = computed(() => review.changeTypes.filter(type => !type.pack || isPackEnabled(type.pack)));
+      const targetPackLayers = computed(() => packLayers
+        .map(layer => ({ ...layer, packs: layer.packs.filter(pack => isPackInTarget(pack.id)) }))
+        .filter(layer => layer.packs.length));
+      const groups = computed(() => [
+        ...[targetGroups[target.value]].filter(Boolean),
+        ...packs.filter(pack => isPackEnabled(pack.id)).flatMap(pack => pack.groups)
+      ]);
+      const visibleTypes = computed(() => review.changeTypes.filter(type => isPackEnabled(type.pack)));
 
       function textFor(check) {
         return isDesign.value && check.designText ? check.designText : check.text;
@@ -176,7 +197,7 @@ function mountReviewTool(config, packs) {
       }
 
       const shareHash = computed(() => {
-        const params = new URLSearchParams({ goal: goal.value, stage: stage.value, depth: depth.value, lang: language.value, packs: enabledPacks.value.join(',') });
+        const params = new URLSearchParams({ target: target.value, goal: goal.value, stage: stage.value, depth: depth.value, lang: language.value, packs: enabledPacks.value.join(',') });
         if (changeTypes.value.length) params.set('types', changeTypes.value.join(','));
         if (added.value.length) params.set('add', added.value.join(','));
         if (removed.value.length) params.set('remove', removed.value.join(','));
@@ -189,6 +210,7 @@ function mountReviewTool(config, packs) {
         const designLink = designUrl.value.trim();
         const notes = context.value.trim();
         const sections = [prUrl ? wording.withPrUrl.replace('{url}', () => prUrl) : wording.withoutPrUrl];
+        sections.push('Review area: ' + targets[target.value].heading);
         if (designLink) sections.push(wording.designUrlLabel + ': ' + designLink);
         if (notes) sections.push(wording.contextHeading + ':\n' + notes);
         const projectDocs = conventions.value.trim();
@@ -234,7 +256,7 @@ function mountReviewTool(config, packs) {
       }
 
       return {
-        version: config.version, review, wording, groups, packLayers, enabledPacks, isRequiredPack, visibleTypes, conventions, goal, stage, depth, language, changeTypes,
+        version: config.version, targets, target, review, wording, groups, targetPackLayers, enabledPacks, isRequiredPack, visibleTypes, conventions, goal, stage, depth, language, changeTypes,
         url, designUrl, context, previousFindings, output, status, notice, prompt, maxChecks, maxFindings,
         isAvailable, isSelected, isAutomatic, hintFor, toggle, selectedChecks, availableCount, activeChecks, tooMany,
         resetToRecommended, clearSelection, copyShareUrl, copyPrompt
